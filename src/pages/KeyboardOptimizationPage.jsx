@@ -24,9 +24,9 @@ export default function KeyboardOptimizationPage({ onActionComplete }) {
     setBusy(true); setMessage(''); setConfirmOpen(false);
     try {
       const backup = await setKeyboardSettingsNative(repeatRate, repeatDelay, true);
-      setMessage(\`Configurações aplicadas. Backup real salvo: \${backup.id}\`);
+      setMessage(`Configurações aplicadas. Backup real salvo: ${backup.id}`);
       onActionComplete?.();
-    } catch (error) { setMessage(\`Falha: \${error.message || error}\`); }
+    } catch (error) { setMessage(`Falha: ${error.message || error}`); }
     finally { setBusy(false); }
   };
 
