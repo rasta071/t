@@ -58,7 +58,7 @@ Configure esse endpoint no painel Apps → Webhooks da Kiwify para os eventos de
 ### Gemini
 
 - \`GEMINI_API_KEY\`: chave criada no Google AI Studio.
-- \`GEMINI_MODEL\`: padrão \`gemini-4-hydrogen\`.
+- `GEMINI_MODEL`: padrão `gemini-3.8-flash` (ou outro modelo Gemini compatível com a Interactions API).
 
 Crie a chave em https://aistudio.google.com/apikey e grave-a somente nos secrets das Edge Functions do Supabase. A interface do J4N Fix envia perguntas e indicadores técnicos limitados; o backend valida a licença e o dispositivo antes de chamar o Google. O assistente não executa comandos no Windows.
 
