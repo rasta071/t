@@ -40,10 +40,10 @@ export default function BackupRestorePage({ refreshSignal }) {
             <div>
               <strong>{b.setting_name}</strong>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>ID: {b.id} • {b.created_at}</div>
-              <div style={{ fontSize: 12, marginTop: 4 }}>Situação: {b.status === 'applied' ? 'Alterado — restaurável' : b.status === 'restored' ? 'Restaurado' : 'Concluído — não reversível'}</div>
+              <div style={{ fontSize: 12, marginTop: 4 }}>Situação: {b.status === 'applied' ? 'Alterado — restaurável' : b.status === 'recovery_required' ? 'Recuperação necessária — restauração manual disponível' : b.status === 'restored' ? 'Restaurado' : 'Concluído — não reversível'}</div>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-              {b.status === 'applied' && <button className="btn-primary" onClick={() => handleRestore(b.id)}>Restaurar</button>}
+              {(b.status === 'applied' || b.status === 'recovery_required') && <button className="btn-primary" onClick={() => handleRestore(b.id)}>Restaurar</button>}
               <button className="btn-secondary" onClick={() => setDeleteTarget(b.id)}>Excluir registro</button>
             </div>
           </div>
