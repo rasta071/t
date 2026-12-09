@@ -121,3 +121,9 @@ export async function testConnectionNative(customHost = '') {
   if (!isTauriRuntime()) throw new Error('Teste de conexão disponível apenas no aplicativo Windows.');
   return await invoke('test_connection', { customHost: customHost.trim() || null });
 }
+
+
+export async function runFiveMToolNative(tool, confirmed = true) {
+  if (!isTauriRuntime()) throw new Error('As ferramentas FiveM exigem o aplicativo Windows.');
+  return await invoke('run_fivem_tool', { tool, confirmed });
+}
