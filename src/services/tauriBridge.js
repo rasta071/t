@@ -74,12 +74,12 @@ export async function askGeminiSupport({ licenseKey, message, history = [], syst
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !anonKey) throw new Error('Supabase não configurado no aplicativo.');
   const deviceHash = await getDeviceHashSafe();
-  const response = await fetch(\`\${supabaseUrl}/functions/v1/assistant-chat\`, {
+  const response = await fetch(`${supabaseUrl}/functions/v1/assistant-chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       apikey: anonKey,
-      Authorization: \`Bearer \${anonKey}\`,
+      Authorization: `Bearer ${anonKey}`,
     },
     body: JSON.stringify({
       license_key: licenseKey,
