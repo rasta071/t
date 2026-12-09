@@ -13,9 +13,17 @@
   --danger: #ef4444;
 }
 
-* {
-  box-sizing: border-box;
+:root[data-theme="light"] {
+  --bg-void: #f1f5f9;
+  --bg-graphite: #e2e8f0;
+  --bg-card: #ffffff;
+  --bg-elevated: #f8fafc;
+  --border-subtle: rgba(51, 65, 85, 0.16);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
 }
+
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -24,11 +32,7 @@ body {
   font-family: Inter, Segoe UI, system-ui, -apple-system, sans-serif;
 }
 
-.app-shell {
-  display: grid;
-  grid-template-columns: 248px 1fr;
-  min-height: 100vh;
-}
+.app-shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
 
 .sidebar {
   background: var(--bg-graphite);
@@ -64,95 +68,39 @@ body {
   transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
-.nav-btn:hover {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-}
-
+.nav-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
 .nav-btn.active {
   background: linear-gradient(90deg, rgba(37, 99, 235, 0.24), rgba(56, 189, 248, 0.08));
   border-color: rgba(56, 189, 248, 0.35);
   color: var(--text-primary);
 }
 
-.main-content {
-  padding: 24px 28px;
-  overflow-y: auto;
-}
-
-.grid-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
-}
-
-.card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 18px;
-}
-
+.main-content { padding: 24px 28px; overflow-y: auto; }
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 18px; }
 .btn-primary {
   background: linear-gradient(135deg, var(--accent-blue), #1d4ed8);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  padding: 10px 16px;
-  font-weight: 600;
-  cursor: pointer;
+  color: #fff; border: none; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer;
 }
-
+.btn-primary:disabled, .btn-secondary:disabled { opacity: .55; cursor: not-allowed; }
 .btn-secondary {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 9px 14px;
-  cursor: pointer;
+  background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border-subtle);
+  border-radius: 8px; padding: 9px 14px; cursor: pointer;
 }
-
 .input-dark {
-  width: 100%;
-  padding: 11px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-graphite);
-  color: var(--text-primary);
-  font-size: 14px;
+  width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--border-subtle);
+  background: var(--bg-graphite); color: var(--text-primary); font-size: 14px;
 }
-
-.badge-warn {
-  color: var(--warn);
-  font-size: 13px;
-}
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(2, 6, 23, 0.78);
-  display: grid;
-  place-items: center;
-  z-index: 50;
-}
-
-.modal-card {
-  width: min(480px, 92vw);
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 22px;
-}
+.badge-warn { color: var(--warn); font-size: 13px; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78); display: grid; place-items: center; z-index: 50; }
+.modal-card { width: min(480px, 92vw); background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 22px; }
 
 @media (max-width: 900px) {
-  .app-shell {
-    grid-template-columns: 1fr;
-  }
-  .sidebar {
-    flex-direction: row;
-    flex-wrap: wrap;
-    border-right: none;
-    border-bottom: 1px solid var(--border-subtle);
-  }
+  .app-shell { grid-template-columns: 1fr; }
+  .sidebar { flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--border-subtle); }
+  .main-content { padding: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
