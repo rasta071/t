@@ -48,8 +48,11 @@ export default function ProfilePage({ session, onSessionUpdate }) {
           deviceLimit: result.max_devices ?? session.deviceLimit,
         });
         setMessage('Status da licença atualizado com o servidor.');
+      } else if (!['connection_error', 'server_error', 'unconfigured'].includes(result?.status)) {
+        setMessage('O servidor não confirmou uma licença ativa. O acesso será encerrado; confira o pagamento ou a renovação.');
+        onSessionUpdate?.({ ...session, valid: false });
       } else {
-        setMessage(result.message || 'O servidor não confirmou uma licença ativa. Verifique sua conexão ou assinatura.');
+        setMessage(result.message || 'Não foi possível confirmar o status agora. Tente novamente.');
       }
     } catch (error) {
       setMessage(error.message || 'Não foi possível atualizar o status agora.');
@@ -112,14 +115,13 @@ export default function ProfilePage({ session, onSessionUpdate }) {
       <section className="device-glass-card profile-renewal-card">
         <div>
           <h3>{expired ? 'Renove para recuperar o acesso' : 'Mantenha sua assinatura em dia'}</h3>
-          <p>{manageUrl
-            ? 'Abra o gerenciamento da Kiwify para consultar cobranças e opções da sua assinatura.'
-            : 'O portal de gerenciamento da Kiwify ainda não foi configurado. A validade e as renovações automáticas continuam sendo verificadas pelo servidor.'}</p>
+          <p>Depois da primeira cobrança, a Kiwify envia ao comprador um e-mail com o link individual para consultar cobranças, alterar o cartão ou cancelar. Use o botão “Gerenciar assinatura” no e-mail “Pagamento de assinatura aprovado”; não faça uma nova compra para tentar renovar a assinatura atual. Consulte também os avisos de renovação enviados pela Kiwify.</p>
+          <p><a href="https://ajuda.kiwify.com.br/pt-br/article/como-cancelar-a-assinatura-do-produto-que-comprei-19d0my1/" target="_blank" rel="noreferrer">Ajuda da Kiwify: gerenciar uma assinatura</a></p>
         </div>
         {manageUrl ? (
           <a className="btn-primary" href={manageUrl} target="_blank" rel="noreferrer">Gerenciar assinatura na Kiwify</a>
         ) : (
-          <span className="device-unavailable-label">Gerenciamento não configurado</span>
+          <span className="device-unavailable-label">Link individual disponível no e-mail da Kiwify</span>
         )}
       </section>
       {message && <div className="device-feedback" role="status">{message}</div>}
