@@ -84,6 +84,14 @@ export default function App() {
     <div className="app-shell">
       <Sidebar activePage={page} onSelect={setPage} />
       <main className="main-content">
+        <header className="workspace-topbar">
+          <div className="workspace-topbar-brand">J4N FIX / SYSTEM PANEL</div>
+          <div className="workspace-topbar-meta">
+            <span>WINDOWS DESKTOP</span>
+            <span className="workspace-topbar-separator" />
+            <span className="workspace-version">v1.2.1</span>
+          </div>
+        </header>
         {page === 'dashboard' && <DashboardPage />}
         {page === 'performance' && <PerformancePage onActionComplete={refreshBackups} />}
         {page === 'mouse' && <MouseOptimizationPage onActionComplete={refreshBackups} />}
