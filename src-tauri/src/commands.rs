@@ -243,7 +243,7 @@ fn refresh_user_settings() {}
 
 fn restore_registry_snapshot(key: &str, snapshot: &Value) -> Result<(), String> {
     let allowed = match key {
-        MOUSE_KEY => &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2", "MouseHoverTime"][..],
+        MOUSE_KEY => &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2", "MouseHoverTime", "ClickLock"][..],
         KEYBOARD_KEY => &["KeyboardSpeed", "KeyboardDelay"][..],
         GAMEBAR_KEY => &["AllowAutoGameMode", "AutoGameModeEnabled"][..],
         DESKTOP_KEY => &["ClickLockTime"][..],
