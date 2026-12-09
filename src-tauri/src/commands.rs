@@ -488,11 +488,15 @@ pub fn get_mouse_tweaks() -> Result<Value, String> {
         "mouse_queue": {"enabled": queue_on, "available": true, "requires_reboot": true},
         "islc": {"enabled": islc_on, "available": true, "requires_reboot": true},
         "flags": {"enabled": flags_on, "available": true, "requires_reboot": false},
-        "drag": {"enabled": false, "available": false, "requires_reboot": false},
-        "sensi": {"enabled": false, "available": false, "requires_reboot": true},
-        "timer": {"enabled": false, "available": false, "requires_reboot": true},
-        "sensi_xy": {"enabled": false, "available": false, "requires_reboot": false},
-        "accessibility": {"enabled": false, "available": false, "requires_reboot": false}
+        "drag": {"enabled": clicklock.get("ClickLock").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("1"), "available": true, "requires_reboot": false},
+        "sensi": {"enabled": registry_u32(&mouse, "MouseSensitivity", 10) == 10, "available": true, "requires_reboot": false},
+        "timer": {"enabled": timer_1ms_is_active(), "available": true, "requires_reboot": false},
+        "sensi_xy": {"enabled": mouse_speed == "0" && registry_u32(&mouse, "MouseThreshold1", 0) == 0 && registry_u32(&mouse, "MouseThreshold2", 0) == 0, "available": true, "requires_reboot": false},
+        "accessibility": {"enabled":
+            sticky.get("Flags").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("506")
+            && toggle.get("Flags").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("58")
+            && filter.get("Flags").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("122"),
+            "available": true, "requires_reboot": false}
     }))
 }
 
