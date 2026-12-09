@@ -127,7 +127,7 @@ fn run_registry_edits(key: &str, edits: &[RegistryEdit]) -> Result<(), String> {
     let import_arguments = format!("import \"{}\"", path.to_string_lossy());
     let escaped_arguments = import_arguments.replace('\'', "''");
     let script = format!(
-        "$reg = Join-Path $env:windir 'System32\\reg.exe'; $p = Start-Process -FilePath $reg -ArgumentList '{}' -Verb RunAs -Wait -PassThru; exit $p.ExitCode",
+        "$ErrorActionPreference = 'Stop'; try { $reg = Join-Path $env:windir 'System32\\reg.exe'; $p = Start-Process -FilePath $reg -ArgumentList '{}' -Verb RunAs -Wait -PassThru; if ($null -eq $p) { exit 1 }; exit $p.ExitCode } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }",
         escaped_arguments
     );
 
