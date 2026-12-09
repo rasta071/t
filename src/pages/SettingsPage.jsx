@@ -7,8 +7,8 @@ export default function SettingsPage() {
 
   const open = async (tool, label) => {
     setBusy(true); setMessage('');
-    try { setMessage(await openSystemToolNative(tool) || \`\${label} aberto.\`); }
-    catch (error) { setMessage(\`Não foi possível abrir \${label}: \${error.message || error}\`); }
+    try { setMessage(await openSystemToolNative(tool) || `${label} aberto.`); }
+    catch (error) { setMessage(`Não foi possível abrir ${label}: ${error.message || error}`); }
     finally { setBusy(false); }
   };
 
