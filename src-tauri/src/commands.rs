@@ -435,6 +435,13 @@ fn apply_registry_batch(
     Ok(entry)
 }
 
+fn has_active_mouse_backup(prefix: &str) -> bool {
+    backup::load_backups().map(|items| items.iter().any(|item| {
+        item.setting_name.starts_with(prefix)
+            && (item.status == "applied" || item.status == "recovery_required")
+    })).unwrap_or(false)
+}
+
 fn registry_u32(snapshot: &Value, name: &str, default: u32) -> u32 {
     snapshot.get(name)
         .and_then(|v| v.get("value"))
@@ -489,9 +496,9 @@ pub fn get_mouse_tweaks() -> Result<Value, String> {
         "islc": {"enabled": islc_on, "available": true, "requires_reboot": true},
         "flags": {"enabled": flags_on, "available": true, "requires_reboot": false},
         "drag": {"enabled": clicklock.get("ClickLock").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("1"), "available": true, "requires_reboot": false},
-        "sensi": {"enabled": registry_u32(&mouse, "MouseSensitivity", 10) == 10, "available": true, "requires_reboot": false},
+        "sensi": {"enabled": has_active_mouse_backup("Mouse Fix: Sensi 6/11"), "available": true, "requires_reboot": false},
         "timer": {"enabled": timer_1ms_is_active(), "available": true, "requires_reboot": false},
-        "sensi_xy": {"enabled": mouse_speed == "0" && registry_u32(&mouse, "MouseThreshold1", 0) == 0 && registry_u32(&mouse, "MouseThreshold2", 0) == 0, "available": true, "requires_reboot": false},
+        "sensi_xy": {"enabled": has_active_mouse_backup("Mouse Fix: Sensi XY linear"), "available": true, "requires_reboot": false},
         "accessibility": {"enabled":
             sticky.get("Flags").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("506")
             && toggle.get("Flags").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("58")
