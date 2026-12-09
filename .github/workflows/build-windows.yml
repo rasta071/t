@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - 'v*'
+      - 'release/**'
     tags:
       - 'v*'
     paths-ignore:
