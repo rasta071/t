@@ -53,7 +53,7 @@ Deno.serve(
 
     try {
       const rawBody = await req.text();
-      if (rawBody.length > 12000) return reply({ error: "Solicitação muito grande." }, 413);
+      if (rawBody.length > 24000) return reply({ error: "Solicitação muito grande." }, 413);
       const body = JSON.parse(rawBody);
       const licenseKey = body?.license_key;
       const deviceHash = body?.device_hash;
