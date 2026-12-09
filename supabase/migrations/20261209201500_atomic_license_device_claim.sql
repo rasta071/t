@@ -40,7 +40,7 @@ BEGIN
   WHERE license_id = p_license_id
     AND revoked_at IS NULL;
 
-  IF FOUND AND v_existing.id IS NOT NULL THEN
+  IF v_existing.id IS NOT NULL THEN
     IF v_existing.revoked_at IS NULL THEN
       UPDATE public.devices
       SET last_seen_at = now(),
