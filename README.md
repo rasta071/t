@@ -1,16 +1,79 @@
-# J4N Fix — Commercial Edition (v1.0.0)
+# J4N Fix — Commercial Edition (v1.1.0)
 
-Aplicativo desktop para Windows 10 e Windows 11 construído com React, Vite, Tauri (Rust) e Supabase, integrado a assinaturas via Kiwify.
+Aplicativo desktop para Windows 10/11 construído com React, Vite, Tauri (Rust) e Supabase.
 
-## Compilação automática no GitHub Actions
-O workflow em `.github/workflows/build-windows.yml` roda em `windows-latest`, compila o frontend e o backend Tauri/Rust e gera os instaladores `.exe` (NSIS) e `.msi` (WiX) como artefatos do workflow.
+## Recursos implementados
 
-### Variáveis opcionais no GitHub (Settings -> Secrets and variables -> Actions -> Variables)
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-- `VITE_KIWIFY_MANAGE_URL`
+- Telemetria nativa de CPU, RAM, sistema e armazenamento.
+- Plano de energia do Windows, ajustes de mouse, teclado e Modo de Jogo.
+- Backups reais para alterações reversíveis; limpeza de temporários registrada separadamente como operação não reversível.
+- Personalização local do tema e cor de destaque.
+- Visualizador 3D de mouse redimensionável e interativo.
+- Validação de licença e vínculo de dispositivo no backend.
+- Emissão de licença e renovação Kiwify com fila de e-mail criptografada.
+- Assistente técnico Gemini protegido por licença/dispositivo e limitado a 30 mensagens por hora por licença.
 
-## Configuração do Supabase e Kiwify
-1. Aplique `supabase/migrations/001_j4n_fix_commercial.sql` no seu projeto Supabase.
-2. Publique as Edge Functions `kiwify-webhook` e `validate-license` com `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `KIWIFY_WEBHOOK_TOKEN`.
-3. Configure o webhook da Kiwify apontando para `kiwify-webhook` com o token configurado.
+## Build do Windows
+
+O workflow \`.github/workflows/build-windows.yml\` roda em \`windows-latest\` a cada push em \`main\` e gera instaladores NSIS (.exe) e WiX (.msi) como artefatos do GitHub Actions.
+
+Configure em **GitHub → Settings → Secrets and variables → Actions → Variables**:
+- \`VITE_SUPABASE_URL\`
+- \`VITE_SUPABASE_ANON_KEY\`
+
+Opcional:
+- \`VITE_KIWIFY_MANAGE_URL\`
+
+Esses valores são públicos e só devem conter URL do projeto Supabase e chave publishable/anon. Nunca coloque \`service_role\`, Gemini ou chaves de e-mail em variáveis \`VITE_\`.
+
+## Migrações Supabase
+
+As migrações versionadas neste repositório refletem o histórico de produção:
+- \`20261209200551_revoke_public_execute_rls_auto_enable.sql\`
+- \`20261209201015_kiwify_license_delivery_outbox.sql\`
+- \`20261209201133_assistant_usage_rate_limit.sql\`
+
+Elas já foram aplicadas no projeto Supabase usado pelo J4N Fix. As tabelas de outbox e de uso do Gemini têm RLS habilitado e não possuem políticas de acesso público.
+
+## Secrets obrigatórios das Edge Functions
+
+Configure pelo painel do projeto Supabase em **Edge Functions → Secrets**. Não salve estes valores no GitHub nem no aplicativo.
+
+### Kiwify + entrega automática de licença
+
+- \`KIWIFY_WEBHOOK_TOKEN\`: token usado para validar a assinatura HMAC-SHA1 recebida pelo webhook.
+- \`KIWIFY_PRODUCT_PLAN_MAP\`: JSON que relaciona cada \`Product.product_id\` real da Kiwify ao plano. Exemplo: \`{"ID_DO_PRODUTO":{"plan":"basic","max_devices":1}}\`. Valores de \`plan\`: \`basic\`, \`plus\` ou \`ultimate\`.
+- \`RESEND_API_KEY\`: chave da conta Resend.
+- \`LICENSE_DELIVERY_FROM\`: remetente em domínio verificado no Resend, por exemplo \`J4N Fix <licencas@seudominio.com>\`.
+- \`LICENSE_ENCRYPTION_KEY\`: segredo aleatório forte (recomendado pelo menos 32 bytes), usado para criptografar temporariamente a KEY na fila até o envio do e-mail.
+- \`LICENSE_DEVICE_LIMIT_DEFAULT\`: limite padrão de dispositivos, normalmente \`1\`.
+- \`LICENSE_DEFAULT_TERM_DAYS\`: prazo padrão em dias quando o payload Kiwify não traz a próxima cobrança; padrão \`30\`.
+- \`KIWIFY_DEFAULT_PLAN\`: opcional, plano de fallback quando o produto não estiver no mapa. Prefira mapear cada ID explicitamente.
+
+Endpoint do webhook:
+\`https://nkgwturbjulxorbxuzza.supabase.co/functions/v1/kiwify-webhook\`
+
+Configure esse endpoint no painel Apps → Webhooks da Kiwify para os eventos de compra aprovada, renovação, cancelamento, atraso, reembolso e chargeback. Mantenha o token de assinatura compatível com \`KIWIFY_WEBHOOK_TOKEN\`.
+
+### Gemini
+
+- \`GEMINI_API_KEY\`: chave criada no Google AI Studio.
+- \`GEMINI_MODEL\`: padrão \`gemini-4-hydrogen\`.
+
+Crie a chave em https://aistudio.google.com/apikey e grave-a somente nos secrets das Edge Functions do Supabase. A interface do J4N Fix envia perguntas e indicadores técnicos limitados; o backend valida a licença e o dispositivo antes de chamar o Google. O assistente não executa comandos no Windows.
+
+## Comportamento de segurança
+
+- A chave de licença é armazenada como SHA-256 no banco.
+- A cópia usada para reenvio de e-mail fica criptografada em uma tabela sem políticas públicas; ela é descriptografada apenas no servidor para tentar a entrega.
+- A função Kiwify não provisiona a licença enquanto faltarem secrets de e-mail, criptografia ou mapeamento de produto.
+- O assistente Gemini não é chamado sem licença, assinatura e dispositivo ativos.
+- O limite do Gemini é 30 chamadas por hora por licença.
+- Defender, Firewall, antivírus e serviços essenciais do Windows não são desativados pelas otimizações.
+
+## Limitações conhecidas antes da venda
+
+- Temperatura de CPU/GPU depende de sensores/driver compatíveis; o aplicativo informa quando o sensor não está disponível.
+- O consumo/ganho de FPS não é garantido: depende do jogo, driver, sistema e hardware.
+- A entrega de e-mail depende do domínio verificado no Resend e das credenciais acima.
+- Os instaladores do GitHub Actions não têm assinatura digital de editor configurada.
