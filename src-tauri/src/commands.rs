@@ -246,6 +246,8 @@ fn restore_registry_snapshot(key: &str, snapshot: &Value) -> Result<(), String> 
         MOUSE_KEY => &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2", "MouseHoverTime"][..],
         KEYBOARD_KEY => &["KeyboardSpeed", "KeyboardDelay"][..],
         GAMEBAR_KEY => &["AllowAutoGameMode", "AutoGameModeEnabled"][..],
+        DESKTOP_KEY => &["ClickLockTime"][..],
+        ACCESS_STICKY_KEY | ACCESS_TOGGLE_KEY | ACCESS_FILTER_KEY => &["Flags"][..],
         r"HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" => &["Win32PrioritySeparation"][..],
         r"HKLM\SYSTEM\CurrentControlSet\Services\USB" => &["DisableSelectiveSuspend"][..],
         r"HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" => &["MouseDataQueueSize"][..],
