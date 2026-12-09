@@ -6,14 +6,14 @@ import { getMouseTweaksNative, setMouseTweakNative } from '../services/tauriBrid
 
 const TWEAKS_LEFT = [
   { id: 'mouse_precision', label: 'MOUSE PRECISION', description: 'Remove a aceleração do ponteiro do Windows para movimentos mais previsíveis.', tech: 'MouseSpeed / MouseThreshold1 / MouseThreshold2' },
-  { id: 'tracking', label: 'TRACKING', description: 'Ajusta a prioridade de processamento usada pelo agendador do Windows.', tech: 'Win32PrioritySeparation = 0x26' },
+  { id: 'tracking', label: 'TRACKING', description: 'Altera a política de quantum/prioridade do agendador do Windows. Não muda a trajetória nem a leitura do sensor do mouse; o ganho depende da carga e pode não existir.', tech: 'Win32PrioritySeparation = 0x26' },
   { id: 'sensi', label: 'SENSI 6/11', description: 'Define a velocidade do ponteiro do Windows no ponto neutro 6/11 (valor 10 no Registro). Não altera DPI nem o sensor do mouse.', tech: 'HKCU\\Control Panel\\Mouse\\MouseSensitivity = 10' },
-  { id: 'flick', label: 'FLICK', description: 'Altera o tempo de hover do Windows e desativa a suspensão seletiva USB global. Isso não mede nem altera a trajetória do movimento e pode elevar o consumo em repouso.', tech: 'MouseHoverTime + DisableSelectiveSuspend' },
+  { id: 'flick', label: 'FLICK', description: 'Reduz o atraso de hover do Windows para 8 ms. Isso muda a exibição de dicas/elementos ao passar o ponteiro, não melhora a trajetória, o sensor ou a latência do mouse.', tech: 'MouseHoverTime = 8 ms' },
   { id: 'drag', label: 'DRAG', description: 'Ativa o ClickLock nativo do Windows: permite arrastar arquivos e selecionar texto sem manter o botão principal pressionado. Não modifica a física do sensor nem o drag-click de jogos.', tech: 'SystemParametersInfoW: SPI_SETMOUSECLICKLOCK / TIME (1200 ms)' },
   { id: 'timer', label: '1MS', description: 'Solicita resolução de temporizador de 1 ms enquanto o J4N Fix estiver aberto. O Windows não garante 0,5 ms por esta API; a solicitação é liberada ao desativar ou fechar o aplicativo.', tech: 'timeBeginPeriod(1) / timeEndPeriod(1)' },
 ];
 const TWEAKS_RIGHT = [
-  { id: 'mouse_queue', label: 'QUEUE', description: 'Reduz a fila máxima de eventos do driver para 20 entradas. É experimental: em certas condições pode aumentar o risco de descarte de eventos. Requer reinicialização.', tech: 'MouseDataQueueSize = 20', reboot: true },
+  { id: 'mouse_queue', label: 'QUEUE', description: 'Reduz a fila máxima de eventos do driver para 20 entradas. É experimental e pode causar perda de eventos em cargas altas; não é recomendado sem teste comparativo. Requer reinicialização.', tech: 'MouseDataQueueSize = 20', reboot: true },
   { id: 'islc', label: 'PAGING', description: 'Mantém código do kernel e drivers residentes na RAM. Isso consome mais memória não paginável; em computadores com pouca RAM, não ative. Requer reinicialização.', tech: 'DisablePagingExecutive = 1', reboot: true },
   { id: 'sensi_xy', label: 'SENSI X/Y', description: 'Remove os limiares de aceleração do Windows, aplicando uma resposta linear comum aos dois eixos. O Windows não oferece controles X e Y independentes por esta configuração.', tech: 'MouseSpeed = 0; MouseThreshold1/2 = 0' },
   { id: 'flags', label: 'FLAGS', description: 'Aplica prioridades de GPU e agendamento para a tarefa Games do MMCSS.', tech: 'GPU Priority / Priority / Scheduling Category' },
