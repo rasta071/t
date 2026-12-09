@@ -1,8 +1,12 @@
-use serde_json::json;
+use serde_json::{json, Map, Value};
 use std::process::Command;
 use crate::backup::{self, BackupEntry};
 use crate::security::{self, allowed_system_tools, validate_operation, write_log};
 use crate::telemetry::{self, SystemTelemetry};
+
+const MOUSE_KEY: &str = r"HKCU\Control Panel\Mouse";
+const KEYBOARD_KEY: &str = r"HKCU\Control Panel\Keyboard";
+const GAMEBAR_KEY: &str = r"HKCU\Software\Microsoft\GameBar";
 
 #[tauri::command]
 pub fn get_system_telemetry() -> Result<SystemTelemetry, String> {
@@ -14,10 +18,162 @@ pub fn list_backups() -> Result<Vec<BackupEntry>, String> {
     backup::load_backups()
 }
 
+#[cfg(target_os = "windows")]
+fn query_registry_values(key: &str, names: &[&str]) -> Result<Value, String> {
+    let output = Command::new("reg")
+        .args(["query", key])
+        .output()
+        .map_err(|e| format!("Não foi possível consultar o Registro do Windows: {}", e))?;
+    if !output.status.success() {
+        return Err(format!("Falha ao consultar configurações do Windows: {}",
+            String::from_utf8_lossy(&output.stderr).trim()));
+    }
+
+    let mut values = Map::new();
+    for name in names {
+        values.insert((*name).to_string(), Value::Null);
+    }
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let mut parts = line.split_whitespace();
+        let Some(name) = parts.next() else { continue; };
+        if !names.iter().any(|allowed| *allowed == name) { continue; }
+        let Some(kind) = parts.next() else { continue; };
+        let value = parts.collect::<Vec<_>>().join(" ");
+        values.insert(name.to_string(), json!({"kind": kind, "value": value}));
+    }
+    Ok(Value::Object(values))
+}
+
+#[cfg(not(target_os = "windows"))]
+fn query_registry_values(_key: &str, _names: &[&str]) -> Result<Value, String> {
+    Err("Esta função está disponível apenas no Windows.".to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn set_registry_value(key: &str, name: &str, value: &str) -> Result<(), String> {
+    let output = Command::new("reg")
+        .args(["add", key, "/v", name, "/t", "REG_SZ", "/d", value, "/f"])
+        .output()
+        .map_err(|e| format!("Não foi possível alterar o Registro: {}", e))?;
+    if output.status.success() { Ok(()) } else {
+        Err(format!("O Windows recusou a alteração de {}: {}",
+            name, String::from_utf8_lossy(&output.stderr).trim()))
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn set_registry_value(_key: &str, _name: &str, _value: &str) -> Result<(), String> {
+    Err("Esta função está disponível apenas no Windows.".to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn delete_registry_value(key: &str, name: &str) -> Result<(), String> {
+    let output = Command::new("reg")
+        .args(["delete", key, "/v", name, "/f"])
+        .output()
+        .map_err(|e| format!("Não foi possível restaurar o Registro: {}", e))?;
+    if output.status.success() { Ok(()) } else {
+        Err(format!("Não foi possível restaurar o valor {}: {}",
+            name, String::from_utf8_lossy(&output.stderr).trim()))
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn delete_registry_value(_key: &str, _name: &str) -> Result<(), String> {
+    Err("Esta função está disponível apenas no Windows.".to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn refresh_user_settings() {
+    let _ = Command::new("rundll32")
+        .args(["user32.dll,UpdatePerUserSystemParameters"])
+        .spawn();
+}
+
+#[cfg(not(target_os = "windows"))]
+fn refresh_user_settings() {}
+
+fn restore_registry_snapshot(key: &str, snapshot: &Value) -> Result<(), String> {
+    let allowed = match key {
+        MOUSE_KEY => &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2"][..],
+        KEYBOARD_KEY => &["KeyboardSpeed", "KeyboardDelay"][..],
+        GAMEBAR_KEY => &["AllowAutoGameMode", "AutoGameModeEnabled"][..],
+        _ => return Err("Destino de restauração não permitido.".to_string()),
+    };
+    let object = snapshot.as_object()
+        .ok_or_else(|| "Backup do Registro inválido.".to_string())?;
+    for (name, saved) in object {
+        if !allowed.contains(&name.as_str()) {
+            return Err(format!("Valor de Registro não permitido: {}", name));
+        }
+        if saved.is_null() {
+            // Values not present before the change must be removed again.
+            let _ = delete_registry_value(key, name);
+            continue;
+        }
+        let kind = saved.get("kind").and_then(Value::as_str)
+            .ok_or_else(|| "Tipo de Registro ausente no backup.".to_string())?;
+        let value = saved.get("value").and_then(Value::as_str)
+            .ok_or_else(|| "Valor de Registro ausente no backup.".to_string())?;
+        if kind != "REG_SZ" && kind != "REG_DWORD" {
+            return Err("Tipo de Registro não permitido para restauração.".to_string());
+        }
+        #[cfg(target_os = "windows")]
+        {
+            let output = Command::new("reg")
+                .args(["add", key, "/v", name, "/t", kind, "/d", value, "/f"])
+                .output()
+                .map_err(|e| format!("Falha ao restaurar Registro: {}", e))?;
+            if !output.status.success() {
+                return Err(format!("Falha ao restaurar {}: {}",
+                    name, String::from_utf8_lossy(&output.stderr).trim()));
+            }
+        }
+    }
+    refresh_user_settings();
+    Ok(())
+}
+
+fn apply_registry_change(label: &str, key: &str, names: &[&str],
+                         values: &[(&str, String)]) -> Result<BackupEntry, String> {
+    let previous = query_registry_values(key, names)?;
+    let applied = Value::Object(values.iter()
+        .map(|(name, value)| ((*name).to_string(), json!({"kind":"REG_SZ","value":value})))
+        .collect());
+    let entry = backup::create_backup(
+        label, &format!("registry:{}", key), previous.clone(), applied)?;
+    for (name, value) in values {
+        if let Err(error) = set_registry_value(key, name, value) {
+            let _ = restore_registry_snapshot(key, &previous);
+            let _ = backup::delete_backup(&entry.id);
+            return Err(error);
+        }
+    }
+    refresh_user_settings();
+    write_log("INFO", &format!("{} aplicado; backup {}", label, entry.id));
+    Ok(entry)
+}
+
+#[cfg(target_os = "windows")]
+fn active_power_scheme() -> Result<String, String> {
+    let output = Command::new("powercfg")
+        .args(["/getactivescheme"])
+        .output()
+        .map_err(|e| format!("Falha ao consultar plano de energia: {}", e))?;
+    if !output.status.success() {
+        return Err("Não foi possível consultar o plano de energia atual.".to_string());
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.split_whitespace()
+        .find(|part| part.len() == 36 && part.chars().filter(|c| *c == '-').count() == 4)
+        .map(|guid| guid.to_string())
+        .ok_or_else(|| "O Windows não retornou o GUID do plano ativo.".to_string())
+}
+
 #[tauri::command]
 pub fn set_power_plan(mode: String, confirmed: bool) -> Result<BackupEntry, String> {
     if !confirmed {
-        return Err("Confirmação do usuário obrigatória antes de alterar o plano de energia.".to_string());
+        return Err("Confirmação obrigatória antes de alterar o plano de energia.".to_string());
     }
     let (op, guid, label) = match mode.as_str() {
         "balanced" => ("power_balanced", "381b4222-f694-41f0-9685-ff5bb260df2e", "Plano de Energia: Equilibrado"),
@@ -28,82 +184,146 @@ pub fn set_power_plan(mode: String, confirmed: bool) -> Result<BackupEntry, Stri
 
     #[cfg(target_os = "windows")]
     {
+        let previous_guid = active_power_scheme()?;
+        let entry = backup::create_backup(
+            label, "powercfg:active_scheme",
+            json!({"guid": previous_guid}),
+            json!({"guid": guid, "mode": mode}),
+        )?;
         let output = Command::new("powercfg")
             .args(["/setactive", guid])
             .output()
             .map_err(|e| format!("Falha ao executar powercfg: {}", e))?;
         if !output.status.success() {
-            let err = String::from_utf8_lossy(&output.stderr).to_string();
-            write_log("ERROR", &format!("powercfg falhou: {}", err));
-            return Err(format!("Windows recusou a alteração do plano de energia: {}", err));
+            let _ = backup::delete_backup(&entry.id);
+            return Err(format!("O Windows recusou o plano de energia: {}",
+                String::from_utf8_lossy(&output.stderr).trim()));
         }
+        write_log("INFO", &format!("Aplicado {}; backup {}", label, entry.id));
+        return Ok(entry);
     }
+    #[cfg(not(target_os = "windows"))]
+    Err("Plano de energia disponível apenas no Windows.".to_string())
+}
 
-    let entry = backup::create_backup(
-        label,
-        &format!("powercfg:{}", guid),
-        json!({ "mode": "previous_active_scheme" }),
-        json!({ "mode": mode, "guid": guid }),
-    )?;
-    write_log("INFO", &format!("Aplicado {} (Backup {})", label, entry.id));
-    Ok(entry)
+#[tauri::command]
+pub fn get_optimization_settings() -> Result<Value, String> {
+    let mouse = query_registry_values(MOUSE_KEY,
+        &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2"])?;
+    let keyboard = query_registry_values(KEYBOARD_KEY, &["KeyboardSpeed", "KeyboardDelay"])?;
+    let gaming = query_registry_values(GAMEBAR_KEY, &["AllowAutoGameMode", "AutoGameModeEnabled"])?;
+    Ok(json!({"mouse": mouse, "keyboard": keyboard, "gaming": gaming}))
+}
+
+#[tauri::command]
+pub fn set_mouse_settings(sensitivity: i32, enhance_precision: bool,
+                          confirmed: bool) -> Result<BackupEntry, String> {
+    if !confirmed { return Err("Confirme antes de alterar o mouse.".to_string()); }
+    if !(1..=20).contains(&sensitivity) {
+        return Err("A velocidade do ponteiro deve estar entre 1 e 20.".to_string());
+    }
+    validate_operation("mouse_speed_set")?;
+    validate_operation("mouse_enhance_precision_toggle")?;
+    let accel = if enhance_precision { "1" } else { "0" }.to_string();
+    let threshold = if enhance_precision { "6" } else { "0" }.to_string();
+    let threshold2 = if enhance_precision { "10" } else { "0" }.to_string();
+    apply_registry_change(
+        "Configurações do mouse", MOUSE_KEY,
+        &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2"],
+        &[
+            ("MouseSensitivity", sensitivity.to_string()),
+            ("MouseSpeed", accel),
+            ("MouseThreshold1", threshold),
+            ("MouseThreshold2", threshold2),
+        ],
+    )
+}
+
+#[tauri::command]
+pub fn set_keyboard_settings(repeat_rate: i32, repeat_delay: i32,
+                             confirmed: bool) -> Result<BackupEntry, String> {
+    if !confirmed { return Err("Confirme antes de alterar o teclado.".to_string()); }
+    if !(0..=31).contains(&repeat_rate) || !(0..=3).contains(&repeat_delay) {
+        return Err("Velocidade ou atraso de repetição fora do intervalo permitido.".to_string());
+    }
+    validate_operation("keyboard_repeat_rate_set")?;
+    validate_operation("keyboard_repeat_delay_set")?;
+    apply_registry_change(
+        "Configurações do teclado", KEYBOARD_KEY,
+        &["KeyboardSpeed", "KeyboardDelay"],
+        &[
+            ("KeyboardSpeed", repeat_rate.to_string()),
+            ("KeyboardDelay", repeat_delay.to_string()),
+        ],
+    )
+}
+
+#[tauri::command]
+pub fn set_game_mode(enabled: bool, confirmed: bool) -> Result<BackupEntry, String> {
+    if !confirmed { return Err("Confirme antes de alterar o Modo de Jogo.".to_string()); }
+    validate_operation(if enabled { "game_mode_enable" } else { "game_mode_disable" })?;
+    let value = if enabled { "1" } else { "0" }.to_string();
+    apply_registry_change(
+        if enabled { "Modo de Jogo do Windows: ativado" } else { "Modo de Jogo do Windows: desativado" },
+        GAMEBAR_KEY, &["AllowAutoGameMode", "AutoGameModeEnabled"],
+        &[("AllowAutoGameMode", value.clone()), ("AutoGameModeEnabled", value)],
+    )
 }
 
 #[tauri::command]
 pub fn clean_temp_files(confirmed: bool) -> Result<BackupEntry, String> {
     if !confirmed {
-        return Err("Confirmação do usuário obrigatória antes de limpar arquivos temporários.".to_string());
+        return Err("Confirmação obrigatória antes de limpar arquivos temporários.".to_string());
     }
     validate_operation("clean_temp_files")?;
-
     let mut removed_files: u64 = 0;
+    let mut skipped_files: u64 = 0;
     if let Ok(temp_dir) = std::env::var("TEMP") {
         let path = std::path::PathBuf::from(temp_dir);
         if let Ok(entries) = std::fs::read_dir(&path) {
             for entry in entries.flatten() {
                 let p = entry.path();
-                if p.is_file() && std::fs::remove_file(&p).is_ok() {
-                    removed_files += 1;
+                if p.is_file() {
+                    if std::fs::remove_file(&p).is_ok() { removed_files += 1; }
+                    else { skipped_files += 1; }
                 }
             }
         }
     }
-
-    let entry = backup::create_backup(
-        "Limpeza de Arquivos Temporários do Usuário",
-        "env:TEMP",
-        json!({ "removed_files": 0 }),
-        json!({ "removed_files": removed_files }),
+    let entry = backup::create_audit_entry(
+        "Limpeza de arquivos temporários (não reversível)",
+        "non_reversible:env:TEMP",
+        json!({"removed_files": removed_files, "skipped_files": skipped_files}),
     )?;
-    write_log("INFO", &format!("Removidos {} arquivos temporários ({})", removed_files, entry.id));
+    write_log("INFO", &format!("Limpeza TEMP: {} removidos, {} ignorados", removed_files, skipped_files));
     Ok(entry)
 }
 
 #[tauri::command]
 pub fn restore_backup(backup_id: String) -> Result<BackupEntry, String> {
-    if backup_id.trim().is_empty() {
-        return Err("ID de backup inválido.".to_string());
-    }
-    let list = backup::load_backups()?;
-    let target = list
-        .into_iter()
+    if backup_id.trim().is_empty() { return Err("ID de backup inválido.".to_string()); }
+    let target = backup::load_backups()?.into_iter()
         .find(|b| b.id == backup_id)
         .ok_or_else(|| "Backup não encontrado.".to_string())?;
-
-    if target.status == "invalid" {
-        return Err("Este backup foi marcado como inválido e não pode ser restaurado.".to_string());
+    if target.status != "applied" {
+        return Err("Este registro não contém uma alteração reversível pendente.".to_string());
     }
 
-    #[cfg(target_os = "windows")]
-    if target.target_key.starts_with("powercfg:") {
-        let balanced_guid = "381b4222-f694-41f0-9685-ff5bb260df2e";
-        let out = Command::new("powercfg")
-            .args(["/setactive", balanced_guid])
-            .output()
-            .map_err(|e| format!("Falha ao restaurar plano de energia: {}", e))?;
-        if !out.status.success() {
-            return Err("Falha ao restaurar estado anterior no Windows.".to_string());
+    if target.target_key == "powercfg:active_scheme" {
+        let guid = target.previous_value.get("guid").and_then(Value::as_str)
+            .ok_or_else(|| "Este backup antigo não contém o plano anterior. Não foi alterado.".to_string())?;
+        #[cfg(target_os = "windows")]
+        {
+            let out = Command::new("powercfg").args(["/setactive", guid]).output()
+                .map_err(|e| format!("Falha ao restaurar plano de energia: {}", e))?;
+            if !out.status.success() { return Err("O Windows recusou a restauração do plano anterior.".to_string()); }
         }
+        #[cfg(not(target_os = "windows"))]
+        return Err("Restauração de plano disponível apenas no Windows.".to_string());
+    } else if let Some(key) = target.target_key.strip_prefix("registry:") {
+        restore_registry_snapshot(key, &target.previous_value)?;
+    } else {
+        return Err("Tipo de backup não reconhecido; nenhuma alteração foi feita.".to_string());
     }
 
     let updated = backup::mark_restored(&backup_id)?;
@@ -113,9 +333,7 @@ pub fn restore_backup(backup_id: String) -> Result<BackupEntry, String> {
 
 #[tauri::command]
 pub fn remove_backup(backup_id: String, confirmed: bool) -> Result<(), String> {
-    if !confirmed {
-        return Err("Confirmação obrigatória para excluir um backup.".to_string());
-    }
+    if !confirmed { return Err("Confirmação obrigatória para excluir um backup.".to_string()); }
     backup::delete_backup(&backup_id)
 }
 
@@ -125,21 +343,16 @@ pub fn open_system_tool(tool_name: String) -> Result<String, String> {
     if !allowed_system_tools().contains(&tool_name.as_str()) {
         return Err("Ferramenta do sistema não permitida.".to_string());
     }
-
     #[cfg(target_os = "windows")]
     {
         if tool_name.ends_with(".msc") || tool_name.ends_with(".cpl") {
-            Command::new("cmd")
-                .args(["/C", "start", "", &tool_name])
-                .spawn()
+            Command::new("cmd").args(["/C", "start", "", &tool_name]).spawn()
                 .map_err(|e| format!("Falha ao abrir {}: {}", tool_name, e))?;
         } else {
-            Command::new(&tool_name)
-                .spawn()
+            Command::new(&tool_name).spawn()
                 .map_err(|e| format!("Falha ao abrir {}: {}", tool_name, e))?;
         }
     }
-
     write_log("INFO", &format!("Ferramenta aberta: {}", tool_name));
     Ok(format!("Ferramenta {} acionada.", tool_name))
 }
