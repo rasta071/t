@@ -7,17 +7,17 @@ import { getMouseTweaksNative, setMouseTweakNative } from '../services/tauriBrid
 const TWEAKS_LEFT = [
   { id: 'mouse_precision', label: 'MOUSE PRECISION', description: 'Remove a aceleração do ponteiro do Windows para movimentos mais previsíveis.', tech: 'MouseSpeed / MouseThreshold1 / MouseThreshold2' },
   { id: 'tracking', label: 'TRACKING', description: 'Ajusta a prioridade de processamento usada pelo agendador do Windows.', tech: 'Win32PrioritySeparation = 0x26' },
-  { id: 'sensi', label: 'SENSI', description: 'Curva MarkC 1:1 no Registro. Esta ação exige tratamento binário e restauração dedicada.', tech: 'Curva SmoothMouseX/YCurve', unavailable: true, reboot: true },
+  { id: 'sensi', label: 'SENSI 6/11', description: 'Define a velocidade do ponteiro do Windows no ponto neutro 6/11 (valor 10 no Registro). Não altera DPI nem o sensor do mouse.', tech: 'HKCU\\Control Panel\\Mouse\\MouseSensitivity = 10' },
   { id: 'flick', label: 'FLICK', description: 'Altera o tempo de hover do Windows e desativa a suspensão seletiva USB global. Isso não mede nem altera a trajetória do movimento e pode elevar o consumo em repouso.', tech: 'MouseHoverTime + DisableSelectiveSuspend' },
-  { id: 'drag', label: 'DRAG', description: 'A ação exata do controle Drag da versão V4 não aparece no código público consultado. Não vou atribuir um ajuste diferente a este nome.', tech: 'Aguardando a referência V4 para implementar corretamente', unavailable: true },
-  { id: 'timer', label: '0.5MS', description: 'Alterações de BCD e temporização de kernel exigem backup de inicialização e teste de recuperação.', tech: 'BCD / GlobalTimerResolutionRequests', unavailable: true, reboot: true },
+  { id: 'drag', label: 'DRAG', description: 'Ativa o ClickLock nativo do Windows: permite arrastar arquivos e selecionar texto sem manter o botão principal pressionado. Não modifica a física do sensor nem o drag-click de jogos.', tech: 'ClickLock + ClickLockTime (1200 ms)' },
+  { id: 'timer', label: '1MS', description: 'Solicita resolução de temporizador de 1 ms enquanto o J4N Fix estiver aberto. O Windows não garante 0,5 ms por esta API; a solicitação é liberada ao desativar ou fechar o aplicativo.', tech: 'timeBeginPeriod(1) / timeEndPeriod(1)' },
 ];
 const TWEAKS_RIGHT = [
   { id: 'mouse_queue', label: 'QUEUE', description: 'Reduz a fila máxima de eventos do driver para 20 entradas. É experimental: em certas condições pode aumentar o risco de descarte de eventos. Requer reinicialização.', tech: 'MouseDataQueueSize = 20', reboot: true },
   { id: 'islc', label: 'PAGING', description: 'Mantém código do kernel e drivers residentes na RAM. Isso consome mais memória não paginável; em computadores com pouca RAM, não ative. Requer reinicialização.', tech: 'DisablePagingExecutive = 1', reboot: true },
-  { id: 'sensi_xy', label: 'SENSI X/Y', description: 'Uniformiza os eixos X/Y e exige preservar/restaurar os valores atuais de velocidade.', tech: 'SystemParametersInfo / SPI_SETMOUSE', unavailable: true },
+  { id: 'sensi_xy', label: 'SENSI X/Y', description: 'Remove os limiares de aceleração do Windows, aplicando uma resposta linear comum aos dois eixos. O Windows não oferece controles X e Y independentes por esta configuração.', tech: 'MouseSpeed = 0; MouseThreshold1/2 = 0' },
   { id: 'flags', label: 'FLAGS', description: 'Aplica prioridades de GPU e agendamento para a tarefa Games do MMCSS.', tech: 'GPU Priority / Priority / Scheduling Category' },
-  { id: 'accessibility', label: 'ACCESSIBILITY', description: 'Desativa atalhos StickyKeys, ToggleKeys e FilterKeys preservando as preferências do usuário.', tech: 'SystemParametersInfo / Accessibility flags', unavailable: true },
+  { id: 'accessibility', label: 'ACCESSIBILITY', description: 'Desativa os atalhos de ativação de Sticky Keys, Toggle Keys e Filter Keys. Preserva os valores anteriores para restauração.', tech: 'StickyKeys / ToggleKeys / Keyboard Response Flags' },
 ];
 
 const DETAILS = [...TWEAKS_LEFT, ...TWEAKS_RIGHT];
@@ -160,7 +160,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
 
       {message && <div className="device-feedback" role="status">{message}</div>}
       {loading && <div className="device-feedback">Lendo os ajustes do Windows...</div>}
-      <div className="precision-footnote"><CircleHelp size={13} /> Os controles bloqueados não alteram o Windows. Ajustes experimentais não garantem menor latência ou mais FPS; leia o efeito e o risco de cada um antes de ativar.</div>
+      <div className="precision-footnote"><CircleHelp size={13} /> Timer 1MS só atua enquanto o J4N Fix estiver aberto. Drag ativa o ClickLock do Windows; Sensi X/Y aplica uma curva linear comum, não eixos independentes. Ajustes experimentais não garantem menor latência ou mais FPS.</div>
 
       <ConfirmModal open={Boolean(pending)}
         title={pending?.item.id === 'reset_all'
@@ -168,7 +168,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
           : pending ? (pending.enabled ? 'Ativar ' : 'Desativar ') + pending.item.label : ''}
         description={pending?.item.id === 'reset_all'
           ? 'O J4N Fix vai restaurar os backups originais dos ajustes ativos. O Windows pode solicitar UAC para cada ajuste de sistema; se algum pedido for cancelado ou falhar, os ajustes restantes poderão ser desativados individualmente.'
-          : pending ? 'O J4N Fix salvará os valores atuais do Registro antes de aplicar ' + (pending.enabled ? 'o ajuste' : 'a restauração dos valores anteriores') + '. Para ajustes de sistema, o Windows poderá exibir o UAC; só confirme se iniciou esta ação no J4N Fix.' : ''}
+          : pending ? 'O J4N Fix salvará os valores atuais antes de aplicar ' + (pending.enabled ? 'o ajuste' : 'a restauração dos valores anteriores') + '. Para ajustes de sistema, o Windows poderá exibir o UAC; só confirme se iniciou esta ação no J4N Fix.' : ''}
         onConfirm={apply} onCancel={() => setPending(null)} />
     </div>
   );
