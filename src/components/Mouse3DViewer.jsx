@@ -6,87 +6,136 @@ export default function Mouse3DViewer({ profile = 'ergonomic', zoom = 4.2, autoR
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el) return undefined;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, el.clientWidth / Math.max(el.clientHeight, 1), 0.1, 100);
-    camera.position.set(0, 1.8, zoom);
+    const width = Math.max(el.clientWidth, 1);
+    const height = Math.max(el.clientHeight, 1);
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
+    camera.position.set(0, 1.55, zoom);
+    camera.lookAt(0, 0.05, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(el.clientWidth, el.clientHeight);
+    renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    el.innerHTML = '';
-    el.appendChild(renderer.domElement);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setClearColor(0x000000, 0);
+    el.replaceChildren(renderer.domElement);
 
-    const ambient = new THREE.AmbientLight(0x94a3b8, 1.1);
-    const dirLight = new THREE.DirectionalLight(0x38bdf8, 2.2);
-    dirLight.position.set(3, 5, 4);
-    scene.add(ambient, dirLight);
+    scene.add(new THREE.HemisphereLight(0xcbd5e1, 0x0f172a, 2.0));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 3.0);
+    keyLight.position.set(3, 5, 4);
+    scene.add(keyLight);
+    const rimLight = new THREE.PointLight(0x38bdf8, 22, 12);
+    rimLight.position.set(-3, 1.5, -2);
+    scene.add(rimLight);
 
     const group = new THREE.Group();
-    const bodyColor = profile === 'pro_light' ? 0x1e293b : 0x0f172a;
-    const shellGeo = new THREE.BoxGeometry(1.4, 0.65, 2.5);
-    const shellMat = new THREE.MeshStandardMaterial({
-      color: bodyColor,
-      roughness: 0.35,
-      metalness: 0.75,
+    const shellColor = profile === 'pro_light' ? 0x475569 : 0x172033;
+    const shellMaterial = new THREE.MeshPhysicalMaterial({
+      color: shellColor, roughness: 0.28, metalness: 0.38,
+      clearcoat: 0.9, clearcoatRoughness: 0.2,
     });
-    const shell = new THREE.Mesh(shellGeo, shellMat);
+
+    // Smooth, sculpted mouse body rather than the previous rectangular box.
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 48), shellMaterial);
+    shell.scale.set(0.76, 0.48, 1.18);
+    shell.position.y = 0.02;
     group.add(shell);
 
-    const wheelGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.25, 20);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.6, roughness: 0.25 });
-    const wheel = new THREE.Mesh(wheelGeo, wheelMat);
-    wheel.position.set(0, 0.36, -0.5);
+    const topMaterial = new THREE.MeshStandardMaterial({ color: 0x263449, roughness: 0.36, metalness: 0.25 });
+    const leftButton = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), topMaterial);
+    leftButton.scale.set(0.34, 0.12, 0.62);
+    leftButton.position.set(-0.29, 0.39, -0.34);
+    group.add(leftButton);
+    const rightButton = leftButton.clone();
+    rightButton.position.x = 0.29;
+    group.add(rightButton);
+
+    const seamMaterial = new THREE.MeshStandardMaterial({ color: 0x05080d, roughness: 0.6 });
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.025, 0.84), seamMaterial);
+    seam.position.set(0, 0.48, -0.28);
+    group.add(seam);
+
+    const wheel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.105, 0.105, 0.12, 32),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.7, roughness: 0.25 }),
+    );
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(0, 0.46, 0.16);
     group.add(wheel);
 
+    const sideButtonMaterial = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55, roughness: 0.28 });
+    for (const z of [-0.28, 0.02]) {
+      const sideButton = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), sideButtonMaterial);
+      sideButton.scale.set(0.22, 0.10, 1.35);
+      sideButton.position.set(-0.72, 0.12, z);
+      group.add(sideButton);
+    }
+
+    const base = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 48, 32),
+      new THREE.MeshStandardMaterial({ color: 0x080c13, roughness: 0.62, metalness: 0.18 }),
+    );
+    base.scale.set(0.72, 0.12, 1.12);
+    base.position.y = -0.34;
+    group.add(base);
+
+    group.rotation.x = -0.12;
     scene.add(group);
 
-    let isDragging = false;
-    let prevX = 0;
-    let prevY = 0;
-
-    const onDown = (e) => {
-      isDragging = true;
-      prevX = e.clientX;
-      prevY = e.clientY;
+    let dragging = false;
+    let previousX = 0;
+    let previousY = 0;
+    const onDown = (event) => { dragging = true; previousX = event.clientX; previousY = event.clientY; renderer.domElement.setPointerCapture?.(event.pointerId); };
+    const onMove = (event) => {
+      if (!dragging) return;
+      group.rotation.y += (event.clientX - previousX) * 0.009;
+      group.rotation.x = THREE.MathUtils.clamp(group.rotation.x + (event.clientY - previousY) * 0.007, -0.8, 0.8);
+      previousX = event.clientX; previousY = event.clientY;
     };
-    const onMove = (e) => {
-      if (!isDragging) return;
-      const dx = e.clientX - prevX;
-      const dy = e.clientY - prevY;
-      group.rotation.y += dx * 0.01;
-      group.rotation.x = Math.max(-0.8, Math.min(0.8, group.rotation.x + dy * 0.01));
-      prevX = e.clientX;
-      prevY = e.clientY;
-    };
-    const onUp = () => {
-      isDragging = false;
-    };
-
+    const onUp = () => { dragging = false; };
     renderer.domElement.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
 
+    const resizeObserver = new ResizeObserver(() => {
+      const w = Math.max(el.clientWidth, 1);
+      const h = Math.max(el.clientHeight, 1);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+    resizeObserver.observe(el);
+
     let frameId;
     const animate = () => {
       frameId = requestAnimationFrame(animate);
-      if (autoRotate && !isDragging) {
-        group.rotation.y += 0.006;
-      }
+      if (autoRotate && !dragging) group.rotation.y += 0.004;
       renderer.render(scene, camera);
     };
     animate();
 
     return () => {
       cancelAnimationFrame(frameId);
+      resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      scene.traverse((object) => {
+        if (object.geometry) object.geometry.dispose();
+        if (object.material) {
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => material.dispose());
+        }
+      });
       renderer.dispose();
+      renderer.domElement.remove();
     };
   }, [profile, zoom, autoRotate]);
 
-  return <div ref={containerRef} style={{ width: '100%', height: 320, cursor: 'grab' }} />;
+  return <div ref={containerRef} style={{
+    width: '100%', height: 460, minHeight: 360, borderRadius: 12,
+    overflow: 'hidden', cursor: 'grab', background: 'radial-gradient(ellipse at center, rgba(37,99,235,.14), transparent 68%)',
+  }} />;
 }
