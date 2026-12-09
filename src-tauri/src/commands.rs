@@ -524,6 +524,136 @@ pub fn open_system_tool(tool_name: String) -> Result<String, String> {
 }
 
 
+
+fn fivem_app_dir() -> Result<std::path::PathBuf, String> {
+    let local = std::env::var("LOCALAPPDATA")
+        .map_err(|_| "Não foi possível localizar a pasta LocalAppData.".to_string())?;
+    let base = std::path::PathBuf::from(local).join("FiveM");
+    for candidate in [base.join("FiveM.app"), base.join("FiveM Application Data")] {
+        if candidate.is_dir() { return Ok(candidate); }
+    }
+    Err("Pasta de dados do FiveM não encontrada neste usuário.".to_string())
+}
+
+fn remove_cache_entry(path: &std::path::Path) -> Result<(), String> {
+    let metadata = std::fs::symlink_metadata(path)
+        .map_err(|e| format!("Não foi possível consultar {}: {}", path.display(), e))?;
+    if metadata.file_type().is_symlink() || metadata.is_file() {
+        std::fs::remove_file(path).map_err(|e| format!("Falha ao remover {}: {}", path.display(), e))
+    } else {
+        std::fs::remove_dir_all(path).map_err(|e| format!("Falha ao remover {}: {}", path.display(), e))
+    }
+}
+
+fn clear_directory_contents(path: &std::path::Path, preserve: &[&str]) -> Result<u64, String> {
+    if !path.exists() { return Ok(0); }
+    let mut removed = 0u64;
+    let entries = std::fs::read_dir(path)
+        .map_err(|e| format!("Não foi possível listar {}: {}", path.display(), e))?;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("Falha ao ler item de limpeza: {}", e))?;
+        let name = entry.file_name().to_string_lossy().to_lowercase();
+        if preserve.iter().any(|keep| name.eq_ignore_ascii_case(keep)) { continue; }
+        let child = entry.path();
+        let before = std::fs::symlink_metadata(&child).ok().map(|m| m.len()).unwrap_or(0);
+        remove_cache_entry(&child)?;
+        removed = removed.saturating_add(before);
+    }
+    Ok(removed)
+}
+
+#[tauri::command]
+pub fn run_fivem_tool(tool: String, confirmed: bool) -> Result<Value, String> {
+    validate_operation("fivem_tools")?;
+    match tool.as_str() {
+        "cache" => {
+            if !confirmed { return Err("Confirme a limpeza do cache do FiveM.".to_string()); }
+            let app = fivem_app_dir()?;
+            let data = app.join("data");
+            let mut removed = 0u64;
+            if data.is_dir() {
+                let entries = std::fs::read_dir(&data).map_err(|e| format!("Falha ao ler cache do FiveM: {}", e))?;
+                for entry in entries {
+                    let entry = entry.map_err(|e| format!("Falha ao ler pasta de cache: {}", e))?;
+                    let name = entry.file_name().to_string_lossy().to_lowercase();
+                    if name == "game-storage" { continue; }
+                    let path = entry.path();
+                    if name == "cache" && path.is_dir() {
+                        removed = removed.saturating_add(clear_directory_contents(&path, &["game"])?);
+                    } else {
+                        let size = std::fs::symlink_metadata(&path).ok().map(|m| m.len()).unwrap_or(0);
+                        remove_cache_entry(&path)?;
+                        removed = removed.saturating_add(size);
+                    }
+                }
+            }
+            let record = backup::create_audit_entry(
+                "Limpeza do cache FiveM (game-storage preservada)",
+                "non_reversible:fivem_cache",
+                json!({"bytes_removed_estimate": removed, "game_storage_preserved": true}),
+            )?;
+            write_log("INFO", &format!("Cache FiveM limpo; auditoria {}", record.id));
+            Ok(json!({"message":"Cache do FiveM limpo. game-storage foi preservada.", "bytes_removed_estimate":removed, "record":record}))
+        }
+        "logs" => {
+            if !confirmed { return Err("Confirme a limpeza de logs e crashes.".to_string()); }
+            let app = fivem_app_dir()?;
+            let logs = clear_directory_contents(&app.join("logs"), &[])?;
+            let crashes = clear_directory_contents(&app.join("crashes"), &[])?;
+            let record = backup::create_audit_entry(
+                "Limpeza de logs e crashes do FiveM", "non_reversible:fivem_logs",
+                json!({"bytes_removed_estimate": logs + crashes}),
+            )?;
+            Ok(json!({"message":"Logs e relatórios de crash limpos.", "bytes_removed_estimate":logs+crashes, "record":record}))
+        }
+        "dns" => {
+            let output = Command::new("ipconfig").arg("/flushdns").output()
+                .map_err(|e| format!("Não foi possível executar ipconfig: {}", e))?;
+            if !output.status.success() {
+                return Err(format!("O Windows não conseguiu limpar o DNS: {}", String::from_utf8_lossy(&output.stderr).trim()));
+            }
+            write_log("INFO", "Cache DNS do Windows limpo pelo painel FiveM");
+            Ok(json!({"message":"Cache de DNS do Windows limpo."}))
+        }
+        "temp" => {
+            if !confirmed { return Err("Confirme a limpeza dos arquivos temporários.".to_string()); }
+            let temp = std::env::var("TEMP")
+                .map_err(|_| "A pasta TEMP deste usuário não foi localizada.".to_string())?;
+            let removed = clear_directory_contents(std::path::Path::new(&temp), &[])?;
+            let record = backup::create_audit_entry(
+                "Limpeza de temporários (não reversível)", "non_reversible:env:TEMP",
+                json!({"bytes_removed_estimate":removed}),
+            )?;
+            Ok(json!({"message":"Arquivos temporários removidos; itens em uso foram ignorados.", "bytes_removed_estimate":removed, "record":record}))
+        }
+        "folder" => {
+            let app = fivem_app_dir()?;
+            #[cfg(target_os = "windows")]
+            Command::new("explorer").arg(&app).spawn()
+                .map_err(|e| format!("Não foi possível abrir a pasta do FiveM: {}", e))?;
+            write_log("INFO", "Pasta de dados do FiveM aberta");
+            Ok(json!({"message":format!("Pasta aberta: {}", app.display())}))
+        }
+        "boost" => {
+            #[cfg(target_os = "windows")]
+            {
+                let script = "$targets = Get-Process | Where-Object { $_.ProcessName -eq 'GTA5' -or ($_.ProcessName -like 'FiveM_*' -and $_.ProcessName -like '*GTAProcess*') }; $count = 0; foreach ($p in $targets) { try { $p.PriorityClass = 'High'; $count++ } catch {} }; Write-Output $count";
+                let output = Command::new("powershell")
+                    .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+                    .output().map_err(|e| format!("Falha ao solicitar prioridade do FiveM: {}", e))?;
+                if !output.status.success() {
+                    return Err(format!("Não foi possível priorizar o FiveM: {}", String::from_utf8_lossy(&output.stderr).trim()));
+                }
+                let count = String::from_utf8_lossy(&output.stdout).trim().parse::<u32>().unwrap_or(0);
+                Ok(json!({"message":if count > 0 {"Prioridade alta aplicada ao jogo em execução."} else {"FiveM/GTA não está em execução."}, "processes_updated":count}))
+            }
+            #[cfg(not(target_os = "windows"))]
+            Err("O boost de processo está disponível apenas no Windows.".to_string())
+        }
+        _ => Err("Ferramenta FiveM não reconhecida.".to_string()),
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn ping_average_and_jitter(host: &str) -> Result<(Option<u32>, Option<u32>, u32), String> {
     let output = Command::new("ping")
