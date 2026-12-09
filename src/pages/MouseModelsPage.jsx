@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Mouse3DViewer from '../components/Mouse3DViewer';
 
 export default function MouseModelsPage() {
-  const [model, setModel] = useState('logitech_g_pro_x_superlight');
+  const [model, setModel] = useState('attack_shark_x3');
   const [autoRotate, setAutoRotate] = useState(true);
 
   return (
@@ -18,8 +18,8 @@ export default function MouseModelsPage() {
         <div className="device-model-toolbar">
           <label className="device-field-label" htmlFor="mouse-preview-model">Modelo 3D</label>
           <select id="mouse-preview-model" className="input-dark device-model-select" value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="logitech_g_pro_x_superlight">Logitech G PRO X SUPERLIGHT (referência)</option>
-            <option value="generic_mouse">Mouse gamer genérico</option>
+            <option value="attack_shark_x3">Attack Shark X3 (prévia genérica; sem CAD oficial)</option>
+            <option value="logitech_g_pro_x_superlight">Logitech G PRO X SUPERLIGHT (modelo 3D CC BY)</option>
           </select>
           <button className="btn-secondary" onClick={() => setAutoRotate((value) => !value)}>
             Rotação: {autoRotate ? 'Ligada' : 'Pausada'}
@@ -28,7 +28,7 @@ export default function MouseModelsPage() {
         <Mouse3DViewer profile={model} autoRotate={autoRotate} />
         <p className="device-disclaimer">
           A biblioteca usa modelos incorporados do Sketchfab sob licença Creative Commons Attribution (CC BY), com crédito ao autor e link da fonte visíveis no aplicativo.
-          Estes modelos são referências visuais e não são CAD oficial do Attack Shark X3. A disponibilidade do visualizador depende de conexão com a internet.
+          O Attack Shark X3 usa uma prévia genérica porque não foi localizado um CAD oficial com licença comercial verificável. O Logitech é um modelo de referência CC BY, não um modelo do Attack Shark. A disponibilidade do visualizador depende de conexão com a internet.
         </p>
       </section>
     </div>
