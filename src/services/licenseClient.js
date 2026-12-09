@@ -1,4 +1,3 @@
-
 import { getDeviceHashSafe } from './tauriBridge';
 
 const STORAGE_KEY = 'j4nfix_saved_license_key';
@@ -19,7 +18,7 @@ export function setRememberedKey(key, remember) {
       localStorage.removeItem(STORAGE_KEY);
     }
   } catch {
-    // Falha de armazenamento local
+    console.error('Não foi possível salvar a licença.');
   }
 }
 
@@ -35,7 +34,17 @@ export async function validateLicenseRemote(licenseKey) {
     };
   }
 
+  if (!licenseKey || !licenseKey.trim()) {
+    return {
+      valid: false,
+      status: 'invalid_key',
+      message: 'Informe uma chave de licença.',
+    };
+  }
+
   try {
+    const deviceHash = await getDeviceHashSafe();
+
     const response = await fetch(
       `${supabaseUrl}/functions/v1/license-validate`,
       {
@@ -47,6 +56,7 @@ export async function validateLicenseRemote(licenseKey) {
         },
         body: JSON.stringify({
           license_key: licenseKey.trim().toUpperCase(),
+          device_hash: deviceHash,
         }),
       }
     );
@@ -57,19 +67,22 @@ export async function validateLicenseRemote(licenseKey) {
       return {
         valid: false,
         status: 'server_error',
-        message: result.message || result.error || 'Erro ao validar licença.',
+        message:
+          result.message ||
+          result.error ||
+          'Erro ao validar licença.',
       };
     }
 
     return result;
   } catch (error) {
-    console.error('Erro ao conectar com Supabase:', error);
+    console.error('Erro ao validar licença:', error);
 
     return {
       valid: false,
       status: 'connection_error',
-      message: 'Falha de conexão ao validar a licença. Verifique sua internet e tente novamente.',
+      message:
+        'Falha de conexão ao validar a licença. Verifique sua internet e tente novamente.',
     };
   }
 }
-
