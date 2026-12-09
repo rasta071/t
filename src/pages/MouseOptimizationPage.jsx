@@ -5,8 +5,8 @@ import Mouse3DViewer from '../components/Mouse3DViewer';
 import { getOptimizationSettingsNative, setMouseSettingsNative } from '../services/tauriBridge';
 
 const MOUSE_MODELS = [
-  { id: 'attack_shark_x3', name: 'Attack Shark X3', detail: 'Mouse ultraleve sem fio • modelo selecionado', badge: 'ATTACK SHARK' },
-  { id: 'ergonomic', name: 'Mouse ergonômico universal', detail: 'Perfil genérico para outros modelos', badge: 'UNIVERSAL' },
+  { id: 'attack_shark_x3', name: 'Attack Shark X3', detail: 'Perfil selecionado • opções abaixo alteram as preferências globais do Windows', badge: 'ATTACK SHARK' },
+  { id: 'ergonomic', name: 'Mouse ergonômico universal', detail: 'Perfil universal • opções abaixo alteram as preferências globais do Windows', badge: 'UNIVERSAL' },
 ];
 
 export default function MouseOptimizationPage({ onActionComplete }) {
@@ -40,7 +40,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
     setConfirmOpen(false);
     try {
       const backup = await setMouseSettingsNative(sensitivity, enhancePrecision, true);
-      setMessage(`Configurações aplicadas. Backup salvo: ${backup.id}`);
+      setMessage(`Preferências globais do mouse aplicadas. Backup salvo: ${backup.id}`);
       onActionComplete?.();
     } catch (error) {
       setMessage(`Não foi possível aplicar: ${error.message || error}`);
@@ -55,7 +55,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
         <div>
           <div className="device-eyebrow">01 • MOUSE</div>
           <h2>Seu mouse. Seu controle.</h2>
-          <p>Escolha o modelo para abrir a visualização correspondente e ajustar as opções do Windows.</p>
+          <p>Selecione o perfil do dispositivo e ajuste as preferências de ponteiro do Windows.</p>
         </div>
         <span className="device-status-pill"><ShieldCheck size={14} /> AJUSTES REVERSÍVEIS</span>
       </header>
@@ -63,7 +63,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
       <section className="device-glass-card">
         <div className="device-card-topline">
           <div className="device-card-label"><Mouse size={15} /> SELECIONE SEU MOUSE</div>
-          <span className="device-subtle-tag">BIBLIOTECA DE DISPOSITIVOS</span>
+          <span className="device-subtle-tag">PERFIL DO DISPOSITIVO</span>
         </div>
         <div className="device-model-choice-grid">
           {MOUSE_MODELS.map((item) => (
@@ -80,20 +80,22 @@ export default function MouseOptimizationPage({ onActionComplete }) {
       <div className="device-hero-grid">
         <section className="device-glass-card device-model-card">
           <div className="device-card-topline">
-            <div className="device-card-label"><Mouse size={15} /> MODELO SELECIONADO</div>
-            <span className="device-subtle-tag">VISUALIZAÇÃO 3D</span>
+            <div className="device-card-label"><Mouse size={15} /> REFERÊNCIA VISUAL 3D</div>
+            <span className="device-subtle-tag">SKETCHFAB</span>
           </div>
-          <Mouse3DViewer profile={model} zoom={4.2} autoRotate />
+          <Mouse3DViewer profile="generic_mouse" autoRotate />
           <div className="device-model-caption">
             <strong>{selected.name}</strong>
-            <span>{selected.detail}</span>
+            <span>Prévia 3D genérica; não é uma reprodução CAD oficial deste dispositivo.</span>
           </div>
-          <p className="device-disclaimer">A prévia 3D é ilustrativa e não representa CAD oficial. A escolha do modelo não altera DPI, polling rate ou firmware; os ajustes abaixo são configurações reais do ponteiro do Windows.</p>
+          <p className="device-disclaimer">
+            Os controles ao lado alteram apenas a velocidade e a aceleração globais do ponteiro do Windows. Eles não modificam DPI, polling rate, botões, firmware ou memória interna do mouse.
+          </p>
         </section>
 
         <section className="device-glass-card device-controls-card">
           <div className="device-card-label"><SlidersHorizontal size={15} /> CONFIGURAÇÕES DO WINDOWS</div>
-          <h3>Menos delay. Mais controle.</h3>
+          <h3>Controle do ponteiro.</h3>
           <p className="device-section-description">Ajuste a velocidade do ponteiro e a aceleração. O J4N Fix registra os valores anteriores antes de aplicar as alterações.</p>
 
           <div className="device-setting-block">
