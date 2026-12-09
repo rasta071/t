@@ -143,7 +143,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
       <div className="precision-footnote"><CircleHelp size={13} /> Os controles indisponíveis ficam bloqueados, sem alterar o Windows, até a implementação completa.</div>
 
       <ConfirmModal open={Boolean(pending)} title={pending ? `${pending.enabled ? 'Ativar' : 'Desativar'} ${pending.item.label}` : ''}
-        description={pending ? `O J4N Fix salvará os valores atuais do Registro em um backup antes de aplicar ${pending.enabled ? 'o ajuste' : 'a restauração padrão'}.` : ''}
+        description={pending ? `O J4N Fix salvará os valores atuais do Registro em um backup antes de aplicar ${pending.enabled ? 'o ajuste' : 'a restauração padrão'}. Para ajustes do sistema, o Windows poderá exibir o UAC; somente confirme se você iniciou esta ação no J4N Fix.` : ''}
         onConfirm={apply} onCancel={() => setPending(null)} />
     </div>
   );
