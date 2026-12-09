@@ -1,5 +1,6 @@
 use serde_json::{json, Map, Value};
 use std::process::Command;
+use std::sync::Mutex;
 use crate::backup::{self, BackupEntry};
 use crate::security::{self, allowed_system_tools, validate_operation, write_log};
 use crate::telemetry::{self, SystemTelemetry};
@@ -7,6 +8,42 @@ use crate::telemetry::{self, SystemTelemetry};
 const MOUSE_KEY: &str = r"HKCU\Control Panel\Mouse";
 const KEYBOARD_KEY: &str = r"HKCU\Control Panel\Keyboard";
 const GAMEBAR_KEY: &str = r"HKCU\Software\Microsoft\GameBar";
+const DESKTOP_KEY: &str = r"HKCU\Control Panel\Desktop";
+const ACCESS_STICKY_KEY: &str = r"HKCU\Control Panel\Accessibility\StickyKeys";
+const ACCESS_TOGGLE_KEY: &str = r"HKCU\Control Panel\Accessibility\ToggleKeys";
+const ACCESS_FILTER_KEY: &str = r"HKCU\Control Panel\Accessibility\Keyboard Response";
+static TIMER_1MS_ACTIVE: Mutex<bool> = Mutex::new(false);
+
+#[cfg(target_os = "windows")]
+#[link(name = "winmm")]
+extern "system" {
+    fn timeBeginPeriod(period: u32) -> u32;
+    fn timeEndPeriod(period: u32) -> u32;
+}
+
+fn timer_1ms_is_active() -> bool {
+    TIMER_1MS_ACTIVE.lock().map(|active| *active).unwrap_or(false)
+}
+
+#[cfg(target_os = "windows")]
+fn set_timer_1ms(enabled: bool) -> Result<(), String> {
+    let mut active = TIMER_1MS_ACTIVE.lock().map_err(|_| "Estado do temporizador indisponível.".to_string())?;
+    if enabled && !*active {
+        let result = unsafe { timeBeginPeriod(1) };
+        if result != 0 { return Err(format!("O Windows não aceitou a resolução de temporizador de 1 ms (código {}).", result)); }
+        *active = true;
+    } else if !enabled && *active {
+        let result = unsafe { timeEndPeriod(1) };
+        if result != 0 { return Err(format!("O Windows não conseguiu liberar a solicitação de temporizador (código {}).", result)); }
+        *active = false;
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn set_timer_1ms(_enabled: bool) -> Result<(), String> {
+    Err("A resolução de temporizador está disponível apenas no Windows.".to_string())
+}
 
 #[tauri::command]
 pub fn get_system_telemetry() -> Result<SystemTelemetry, String> {
