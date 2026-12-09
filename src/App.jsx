@@ -6,6 +6,7 @@ import PerformancePage from './pages/PerformancePage';
 import MouseOptimizationPage from './pages/MouseOptimizationPage';
 import KeyboardOptimizationPage from './pages/KeyboardOptimizationPage';
 import GamingPage from './pages/GamingPage';
+import FiveMPage from './pages/FiveMPage';
 import SystemToolsPage from './pages/SystemToolsPage';
 import CustomizationPage from './pages/CustomizationPage';
 import MouseModelsPage from './pages/MouseModelsPage';
@@ -89,7 +90,7 @@ export default function App() {
         {page === 'performance' && <PerformancePage onActionComplete={refreshBackups} />}
         {page === 'mouse' && <MouseOptimizationPage onActionComplete={refreshBackups} />}
         {page === 'keyboard' && <KeyboardOptimizationPage onActionComplete={refreshBackups} />}
-        {page === 'gaming' && <GamingPage onActionComplete={refreshBackups} />}
+        {page === 'gaming' && <FiveMPage onActionComplete={refreshBackups} />}
         {page === 'pvp' && <PvpPage onActionComplete={refreshBackups} />}
         {page === 'system' && <SystemToolsPage />}
         {page === 'customization' && <CustomizationPage />}
