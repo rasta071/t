@@ -9,22 +9,22 @@ export default function BackupRestorePage({ refreshSignal }) {
 
   const load = async () => {
     try { setBackups(await listBackupsNative()); }
-    catch (error) { setMsg(\`Falha ao carregar histórico: \${error.message || error}\`); }
+    catch (error) { setMsg(`Falha ao carregar histórico: ${error.message || error}`); }
   };
 
   useEffect(() => { load(); }, [refreshSignal]);
 
   const handleRestore = async (id) => {
     setMsg('');
-    try { await restoreBackupNative(id); setMsg(\`Backup \${id} restaurado com sucesso.\`); await load(); }
-    catch (err) { setMsg(\`Falha ao restaurar \${id}: \${err.message || err}\`); }
+    try { await restoreBackupNative(id); setMsg(`Backup ${id} restaurado com sucesso.`); await load(); }
+    catch (err) { setMsg(`Falha ao restaurar ${id}: ${err.message || err}`); }
   };
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     const id = deleteTarget; setDeleteTarget(null);
-    try { await deleteBackupNative(id, true); setMsg(\`Registro \${id} excluído.\`); await load(); }
-    catch (err) { setMsg(\`Falha ao excluir \${id}: \${err.message || err}\`); }
+    try { await deleteBackupNative(id, true); setMsg(`Registro ${id} excluído.`); await load(); }
+    catch (err) { setMsg(`Falha ao excluir ${id}: ${err.message || err}`); }
   };
 
   return (
@@ -52,7 +52,7 @@ export default function BackupRestorePage({ refreshSignal }) {
         </div>
       ))}
       <ConfirmModal open={Boolean(deleteTarget)} title="Excluir registro"
-        description={\`Confirmar a exclusão permanente do registro \${deleteTarget}?\`}
+        description={`Confirmar a exclusão permanente do registro ${deleteTarget}?`}
         onConfirm={handleConfirmDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
