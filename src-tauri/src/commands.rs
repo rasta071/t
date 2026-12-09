@@ -32,12 +32,20 @@ fn get_clicklock_state() -> Result<(bool, u32), String> {
 
 #[cfg(target_os = "windows")]
 fn set_clicklock_state(enabled: bool, time_ms: u32) -> Result<(), String> {
+    let (previous_enabled, previous_time) = get_clicklock_state()?;
     let mut delay = time_ms.clamp(200, 2200);
     let mut flag: i32 = if enabled { 1 } else { 0 };
     let ok_time = unsafe { SystemParametersInfoW(0x2009, 0, (&mut delay as *mut u32).cast(), 3) };
+    if ok_time == 0 {
+        return Err("O Windows recusou a alteração do tempo do ClickLock.".to_string());
+    }
     let ok_enabled = unsafe { SystemParametersInfoW(0x101F, 0, (&mut flag as *mut i32).cast(), 3) };
-    if ok_time == 0 || ok_enabled == 0 {
-        return Err("O Windows recusou a alteração do ClickLock.".to_string());
+    if ok_enabled == 0 {
+        let mut rollback_time = previous_time;
+        let _ = unsafe { SystemParametersInfoW(0x2009, 0, (&mut rollback_time as *mut u32).cast(), 3) };
+        let mut rollback_enabled: i32 = if previous_enabled { 1 } else { 0 };
+        let _ = unsafe { SystemParametersInfoW(0x101F, 0, (&mut rollback_enabled as *mut i32).cast(), 3) };
+        return Err("O Windows recusou a alteração do ClickLock; os valores anteriores foram restaurados.".to_string());
     }
     Ok(())
 }
@@ -568,6 +576,13 @@ pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<B
             if other_id != name && has_active_mouse_backup(prefix) {
                 return Err("Este perfil altera valores do ponteiro já utilizados por outro ajuste. Desative primeiro o perfil ativo para evitar que uma restauração sobrescreva a outra.".to_string());
             }
+        }
+    }
+
+    if name == "islc" && enabled {
+        let total_ram_gb = telemetry::collect_telemetry().ram_total_gb;
+        if total_ram_gb < 16.0 {
+            return Err(format!("Paging foi bloqueado por segurança: este computador tem {:.1} GB de RAM. A alteração pode consumir memória não paginável e prejudicar o sistema. Recomendamos não ativá-la abaixo de 16 GB.", total_ram_gb));
         }
     }
 
