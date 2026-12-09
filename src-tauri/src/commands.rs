@@ -380,6 +380,69 @@ pub fn get_device_fingerprint() -> Result<String, String> {
     Ok(format!("{:x}", hasher.finalize()))
 }
 
+
+#[tauri::command]
+pub async fn install_app_update(
+    app: tauri::AppHandle,
+    url: String,
+    sha256: String,
+) -> Result<String, String> {
+    const PREFIX: &str = "https://github.com/rasta071/t/releases/download/";
+    const SUFFIX: &str = "/J4N-Fix-setup.exe";
+
+    if !url.starts_with(PREFIX) || !url.ends_with(SUFFIX)
+        || !url.chars().all(|character| character.is_ascii_alphanumeric() || ":/._-".contains(character))
+    {
+        return Err("Endereço de atualização não autorizado.".to_string());
+    }
+    if sha256.len() != 64 || !sha256.chars().all(|character| character.is_ascii_hexdigit()) {
+        return Err("Hash SHA-256 inválido.".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let update_dir = std::env::temp_dir().join("J4NFixUpdate");
+        std::fs::create_dir_all(&update_dir)
+            .map_err(|error| format!("Não foi possível preparar a atualização: {}", error))?;
+        let installer_path = update_dir.join("J4N-Fix-update.exe");
+        let installer = installer_path.to_string_lossy().replace("'", "''");
+        let expected_hash = sha256.to_lowercase();
+        let trusted_url = url.replace("'", "''");
+
+        let script = format!(
+            "$ErrorActionPreference = 'Stop'\n$url = '{}'\n$path = '{}'\n$expected = '{}'\nInvoke-WebRequest -Uri $url -OutFile $path\n$actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()\nif ($actual -ne $expected) {{ Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue; throw 'Falha na verificação SHA-256 do instalador.' }}\nStart-Process -FilePath $path -ArgumentList '/S' -Verb RunAs",
+            trusted_url, installer, expected_hash
+        );
+
+        let output = tauri::async_runtime::spawn_blocking(move || {
+            Command::new("powershell")
+                .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script.as_str()])
+                .output()
+        })
+        .await
+        .map_err(|error| format!("Falha ao aguardar o atualizador: {}", error))?
+        .map_err(|error| format!("Não foi possível iniciar o atualizador: {}", error))?;
+
+        if !output.status.success() {
+            let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            return Err(if detail.is_empty() {
+                "O Windows não conseguiu preparar a atualização.".to_string()
+            } else {
+                format!("Falha ao atualizar: {}", detail)
+            });
+        }
+
+        app.exit(0);
+        return Ok("Instalador verificado e iniciado.".to_string());
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        Err("A atualização automática está disponível apenas no Windows.".to_string())
+    }
+}
+
 #[tauri::command]
 pub fn log_client_event(level: String, message: String) {
     let safe_level = match level.as_str() {

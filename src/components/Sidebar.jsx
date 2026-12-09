@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Activity, Gauge, Mouse, Keyboard, Gamepad2, Cpu, Palette, Box,
-  History, CreditCard, Settings, Sparkles,
+  History, CreditCard, Settings, Sparkles, UserRound, RefreshCw,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -15,7 +15,9 @@ const NAV_ITEMS = [
   { id: 'models3d', label: 'Modelos 3D', icon: Box },
   { id: 'backup', label: 'Backup e restauração', icon: History },
   { id: 'assistant', label: 'Assistente Gemini', icon: Sparkles },
+  { id: 'profile', label: 'Meu perfil', icon: UserRound },
   { id: 'subscription', label: 'Minha assinatura', icon: CreditCard },
+  { id: 'updates', label: 'Atualizações', icon: RefreshCw },
   { id: 'settings', label: 'Configurações', icon: Settings },
 ];
 
@@ -28,7 +30,7 @@ export default function Sidebar({ activePage, onSelect }) {
           display: 'grid', placeItems: 'center', fontWeight: 800, color: '#fff', fontSize: 13 }}>JF</div>
         <div>
           <div style={{ fontWeight: 700, fontSize: 15 }}>J4N Fix</div>
-          <div style={{ fontSize: 11, color: 'var(--accent-metallic)' }}>Commercial v1.1.0</div>
+          <div style={{ fontSize: 11, color: 'var(--accent-metallic)' }}>Commercial v1.2.0</div>
         </div>
       </div>
       {NAV_ITEMS.map(({ id, label, icon: Icon }) => (

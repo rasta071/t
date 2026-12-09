@@ -3,7 +3,7 @@ import { ArrowDownToLine, CheckCircle2, Download, RefreshCw, ShieldCheck, AlertT
 import packageInfo from '../../package.json';
 import { installAppUpdateNative, isTauriRuntime } from '../services/tauriBridge';
 
-const MANIFEST_URL = 'https://github.com/rasta071/t/releases/latest/download/latest.json';
+const MANIFEST_URL = 'https://raw.githubusercontent.com/rasta071/t/main/update/latest.json';
 const CURRENT_VERSION = packageInfo.version;
 
 function isNewerVersion(candidate, current) {

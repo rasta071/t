@@ -80,7 +80,7 @@ export default function ActivationScreen({ onAuthenticated }) {
       <form className="card" onSubmit={handleSubmit} style={{ width: 'min(440px, 100%)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
           <div style={{ width: 38, height: 38, borderRadius: 8, background: 'linear-gradient(135deg, #2563eb, #38bdf8)', display: 'grid', placeItems: 'center', fontWeight: 800, color: '#fff' }}>JF</div>
-          <div><h2 style={{ margin: 0 }}>J4N Fix</h2><small style={{ color: 'var(--accent-metallic)' }}>Commercial Edition • v1.1.0</small></div>
+          <div><h2 style={{ margin: 0 }}>J4N Fix</h2><small style={{ color: 'var(--accent-metallic)' }}>Commercial Edition • v1.2.0</small></div>
         </div>
 
         <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>

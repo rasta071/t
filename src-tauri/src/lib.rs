@@ -22,6 +22,7 @@ pub fn run() {
             commands::open_system_tool,
             commands::get_device_fingerprint,
             commands::log_client_event,
+            commands::install_app_update,
         ])
         .run(tauri::generate_context!())
         .expect("Erro crítico ao iniciar o J4N Fix");

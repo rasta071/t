@@ -13,6 +13,8 @@ import BackupRestorePage from './pages/BackupRestorePage';
 import SubscriptionPage from './pages/SubscriptionPage';
 import SettingsPage from './pages/SettingsPage';
 import GeminiAssistantPage from './pages/GeminiAssistantPage';
+import ProfilePage from './pages/ProfilePage';
+import UpdatesPage from './pages/UpdatesPage';
 
 export default function App() {
   const [session, setSession] = useState(null);
@@ -37,7 +39,9 @@ export default function App() {
         {page === 'customization' && <CustomizationPage />}
         {page === 'models3d' && <MouseModelsPage />}
         {page === 'backup' && <BackupRestorePage refreshSignal={backupTick} />}
+        {page === 'profile' && <ProfilePage session={session} onSessionUpdate={setSession} />}
         {page === 'subscription' && <SubscriptionPage session={session} />}
+        {page === 'updates' && <UpdatesPage />}
         {page === 'assistant' && <GeminiAssistantPage session={session} />}
         {page === 'settings' && <SettingsPage />}
       </main>

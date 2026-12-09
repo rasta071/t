@@ -94,6 +94,11 @@ export async function askGeminiSupport({ licenseKey, message, history = [], syst
   return result.answer;
 }
 
+export async function installAppUpdateNative(url, sha256) {
+  if (!isTauriRuntime()) throw new Error('Atualização automática disponível apenas no aplicativo Windows.');
+  return await invoke('install_app_update', { url, sha256 });
+}
+
 export async function logNativeEvent(level, message) {
   if (isTauriRuntime()) {
     try { await invoke('log_client_event', { level, message }); } catch { /* não interrompe a operação principal */ }
