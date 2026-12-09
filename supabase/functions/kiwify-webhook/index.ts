@@ -407,7 +407,7 @@ Deno.serve(async (req) => {
     }, { onConflict: "event_id", ignoreDuplicates: true });
     if (eventError) throw new Error("Não foi possível registrar o evento.");
 
-    if (["order_refunded", "purchase_refunded", "compra_reembolsada", "chargeback",
+    if (["order_refunded", "purchase_refund", "purchase_refunded", "compra_reembolsada", "chargeback",
          "subscription_canceled", "subscription_late", "subscription_trial_canceled"].includes(eventType)) {
       await processLifecycleEvent(supabase, eventType, providerSubscriptionId, orderId);
       await updateWebhookEvent(supabase, eventId, "processed");
