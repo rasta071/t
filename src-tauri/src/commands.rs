@@ -106,11 +106,11 @@ fn restore_registry_snapshot(key: &str, snapshot: &Value) -> Result<(), String> 
         MOUSE_KEY => &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2", "MouseHoverTime"][..],
         KEYBOARD_KEY => &["KeyboardSpeed", "KeyboardDelay"][..],
         GAMEBAR_KEY => &["AllowAutoGameMode", "AutoGameModeEnabled"][..],
-        r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl" => &["Win32PrioritySeparation"][..],
-        r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\USB" => &["DisableSelectiveSuspend"][..],
-        r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters" => &["MouseDataQueueSize"][..],
-        r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management" => &["DisablePagingExecutive"][..],
-        r"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games" => &["GPU Priority", "Priority", "Scheduling Category", "SFIO Priority"][..],
+        r"HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" => &["Win32PrioritySeparation"][..],
+        r"HKLM\SYSTEM\CurrentControlSet\Services\USB" => &["DisableSelectiveSuspend"][..],
+        r"HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters" => &["MouseDataQueueSize"][..],
+        r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management" => &["DisablePagingExecutive"][..],
+        r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games" => &["GPU Priority", "Priority", "Scheduling Category", "SFIO Priority"][..],
         _ => return Err("Destino de restauração não permitido.".to_string()),
     };
     let object = snapshot.as_object()
@@ -285,19 +285,19 @@ pub fn get_mouse_tweaks() -> Result<Value, String> {
     let mouse = query_registry_values(MOUSE_KEY,
         &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2", "MouseHoverTime"])?;
     let tracking = query_registry_values(
-        r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+        r"HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl",
         &["Win32PrioritySeparation"])?;
     let usb = query_registry_values(
-        r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\USB",
+        r"HKLM\SYSTEM\CurrentControlSet\Services\USB",
         &["DisableSelectiveSuspend"])?;
     let queue = query_registry_values(
-        r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters",
+        r"HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters",
         &["MouseDataQueueSize"])?;
     let memory = query_registry_values(
-        r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management",
         &["DisablePagingExecutive"])?;
     let games = query_registry_values(
-        r"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+        r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games",
         &["GPU Priority", "Priority", "Scheduling Category", "SFIO Priority"])?;
     let mouse_speed = mouse.get("MouseSpeed").and_then(|v| v.get("value")).and_then(Value::as_str).unwrap_or("1");
     let hover = mouse.get("MouseHoverTime").and_then(|v| v.get("value")).and_then(Value::as_str).unwrap_or("400");
@@ -331,11 +331,11 @@ pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<B
         "mouse_precision" => {
             let mouse = query_registry_values(MOUSE_KEY, &["MouseSensitivity"])?;
             let sensitivity = registry_u32(&mouse, "MouseSensitivity", 10).clamp(1, 20) as i32;
-            set_mouse_settings(sensitivity, false, true)
+            set_mouse_settings(sensitivity, !enabled, true)
         }
         "tracking" => apply_registry_batch(
             if enabled { "Mouse Fix: Tracking ativado" } else { "Mouse Fix: Tracking desativado" },
-            &[(r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+            &[(r"HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl",
                &["Win32PrioritySeparation"],
                vec![("Win32PrioritySeparation", "REG_DWORD", if enabled { "0x26".to_string() } else { "0x02".to_string() })])],
         ),
@@ -343,26 +343,26 @@ pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<B
             if enabled { "Mouse Fix: Flick ativado" } else { "Mouse Fix: Flick desativado" },
             &[
                 (MOUSE_KEY, &["MouseHoverTime"], vec![("MouseHoverTime", "REG_SZ", if enabled { "8".to_string() } else { "400".to_string() })]),
-                (r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\USB",
+                (r"HKLM\SYSTEM\CurrentControlSet\Services\USB",
                  &["DisableSelectiveSuspend"],
                  vec![("DisableSelectiveSuspend", "REG_DWORD", if enabled { "1".to_string() } else { "0".to_string() })]),
             ],
         ),
         "mouse_queue" => apply_registry_batch(
             if enabled { "Mouse Fix: fila do mouse reduzida" } else { "Mouse Fix: fila do mouse restaurada" },
-            &[(r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters",
+            &[(r"HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters",
                &["MouseDataQueueSize"],
                vec![("MouseDataQueueSize", "REG_DWORD", if enabled { "20".to_string() } else { "100".to_string() })])],
         ),
         "islc" => apply_registry_batch(
             if enabled { "Mouse Fix: Islc ativado" } else { "Mouse Fix: Islc desativado" },
-            &[(r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+            &[(r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management",
                &["DisablePagingExecutive"],
                vec![("DisablePagingExecutive", "REG_DWORD", if enabled { "1".to_string() } else { "0".to_string() })])],
         ),
         "flags" => apply_registry_batch(
             if enabled { "Mouse Fix: Flags de jogos ativadas" } else { "Mouse Fix: Flags de jogos restauradas" },
-            &[(r"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+            &[(r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games",
                &["GPU Priority", "Priority", "Scheduling Category", "SFIO Priority"],
                vec![
                    ("GPU Priority", "REG_DWORD", "8".to_string()),
