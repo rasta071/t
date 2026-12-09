@@ -202,6 +202,8 @@ async function markOutboxAttempt(supabase: any, outboxId: string, sent: boolean,
       status: sent ? "sent" : "pending",
       attempt_count: Number(data.attempt_count || 0) + 1,
       last_error: sent ? null : (message || "Falha de envio"),
+      key_ciphertext: sent ? "" : undefined,
+      key_iv: sent ? "" : undefined,
       sent_at: sent ? new Date().toISOString() : null,
     })
     .eq("id", outboxId);
