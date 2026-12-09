@@ -48,8 +48,9 @@ jobs:
             Write-Host "$($_.Name): severity=$($item.severity); direct=$($item.isDirect); fixAvailable=$($item.fixAvailable)"
           }
           if ($auditExit -ne 0) {
-            Write-Warning "Audit reported advisories; see package details above."
+            throw "npm audit found vulnerabilities. Refusing to package this build."
           }
+          Write-Host "Dependency audit passed."
 
       - name: Verify Supabase configuration
         shell: pwsh
