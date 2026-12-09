@@ -336,14 +336,27 @@ Deno.serve(async (req) => {
 
   try {
     const webhookToken = Deno.env.get("KIWIFY_WEBHOOK_TOKEN");
-    const signature = new URL(req.url).searchParams.get("signature");
-    if (!webhookToken || !signature) return json({ error: "Autenticação ausente." }, 401);
+    const requestUrl = new URL(req.url);
+    const signature = requestUrl.searchParams.get("signature");
+    const suppliedToken =
+      req.headers.get("x-kiwify-token") ||
+      req.headers.get("x-webhook-token") ||
+      requestUrl.searchParams.get("token");
+    if (!webhookToken) return json({ error: "Autenticação do webhook não configurada." }, 503);
 
     const rawBody = await req.text();
     if (rawBody.length > 1024 * 1024) return json({ error: "Evento muito grande." }, 413);
-    const expected = await hmacSha1Hex(webhookToken, rawBody);
-    if (!equalConstantTime(signature.toLowerCase(), expected)) {
-      return json({ error: "Assinatura inválida." }, 401);
+
+    // Support Kiwify's configured shared token delivery and HMAC-SHA1
+    // signatures. Both mechanisms must match the server-side secret.
+    const validHmac = signature
+      ? equalConstantTime(signature.toLowerCase(), await hmacSha1Hex(webhookToken, rawBody))
+      : false;
+    const validSharedToken = suppliedToken
+      ? equalConstantTime(suppliedToken, webhookToken)
+      : false;
+    if (!validHmac && !validSharedToken) {
+      return json({ error: "Assinatura ou token do webhook inválido." }, 401);
     }
 
     let payload: Record<string, any>;
