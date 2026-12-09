@@ -30,7 +30,7 @@ export default function Sidebar({ activePage, onSelect }) {
           display: 'grid', placeItems: 'center', fontWeight: 800, color: '#fff', fontSize: 13 }}>JF</div>
         <div>
           <div style={{ fontWeight: 700, fontSize: 15 }}>J4N Fix</div>
-          <div style={{ fontSize: 11, color: 'var(--accent-metallic)' }}>Commercial v1.2.0</div>
+          <div style={{ fontSize: 11, color: 'var(--accent-metallic)' }}>Commercial v1.2.1</div>
         </div>
       </div>
       {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
