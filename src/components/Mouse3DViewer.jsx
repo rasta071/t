@@ -183,7 +183,10 @@ function createMouseAssembly(scene) {
 export default function Mouse3DViewer({ autoRotate = true, height = 410, compact = false }) {
   const hostRef = useRef(null);
   const [exploded, setExploded] = useState(false);
+  const explodedRef = useRef(false);
   const [error, setError] = useState('');
+
+  useEffect(() => { explodedRef.current = exploded; }, [exploded]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -264,7 +267,7 @@ export default function Mouse3DViewer({ autoRotate = true, height = 410, compact
 
       const animate = () => {
         frameId = window.requestAnimationFrame(animate);
-        const amount = exploded ? 1 : 0;
+        const amount = explodedRef.current ? 1 : 0;
         for (const part of parts) {
           const rest = part.userData.restPosition;
           const offset = part.userData.explodeOffset;
@@ -290,7 +293,7 @@ export default function Mouse3DViewer({ autoRotate = true, height = 410, compact
       }
       host.replaceChildren();
     };
-  }, [autoRotate, exploded]);
+  }, [autoRotate]);
 
   const boxStyle = {
     width: '100%',
