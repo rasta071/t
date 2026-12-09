@@ -29,10 +29,10 @@ export default function MouseOptimizationPage({ onActionComplete }) {
     setBusy(true); setMessage(''); setConfirmOpen(false);
     try {
       const backup = await setMouseSettingsNative(sensitivity, enhancePrecision, true);
-      setMessage(\`Configuração aplicada. Backup real salvo: \${backup.id}\`);
+      setMessage(`Configuração aplicada. Backup real salvo: ${backup.id}`);
       onActionComplete?.();
     } catch (error) {
-      setMessage(\`Não foi possível aplicar: \${error.message || error}\`);
+      setMessage(`Não foi possível aplicar: ${error.message || error}`);
     } finally { setBusy(false); }
   };
 
