@@ -36,6 +36,21 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Report dependency audit
+        shell: pwsh
+        run: |
+          npm audit --json > npm-audit.json
+          $auditExit = $LASTEXITCODE
+          $audit = Get-Content npm-audit.json -Raw | ConvertFrom-Json
+          Write-Host "Dependency audit: $($audit.metadata.vulnerabilities.total) total vulnerabilities"
+          $audit.vulnerabilities.PSObject.Properties | ForEach-Object {
+            $item = $_.Value
+            Write-Host "$($_.Name): severity=$($item.severity); direct=$($item.isDirect); fixAvailable=$($item.fixAvailable)"
+          }
+          if ($auditExit -ne 0) {
+            Write-Warning "Audit reported advisories; see package details above."
+          }
+
       - name: Verify Supabase configuration
         shell: pwsh
         run: |
