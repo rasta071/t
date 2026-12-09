@@ -573,7 +573,7 @@ pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<B
             ("sensi_xy", "Mouse Fix: Sensi XY linear"),
         ];
         for (other_id, prefix) in profiles {
-            if other_id != name && has_active_mouse_backup(prefix) {
+            if other_id != name.as_str() && has_active_mouse_backup(prefix) {
                 return Err("Este perfil altera valores do ponteiro já utilizados por outro ajuste. Desative primeiro o perfil ativo para evitar que uma restauração sobrescreva a outra.".to_string());
             }
         }
