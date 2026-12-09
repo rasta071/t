@@ -468,6 +468,10 @@ pub fn get_mouse_tweaks() -> Result<Value, String> {
     let games = query_registry_values(
         r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games",
         &["GPU Priority", "Priority", "Scheduling Category", "SFIO Priority"])?;
+    let clicklock = query_registry_values(MOUSE_KEY, &["ClickLock"])?;
+    let sticky = query_registry_values(ACCESS_STICKY_KEY, &["Flags"])?;
+    let toggle = query_registry_values(ACCESS_TOGGLE_KEY, &["Flags"])?;
+    let filter = query_registry_values(ACCESS_FILTER_KEY, &["Flags"])?;
     let mouse_speed = mouse.get("MouseSpeed").and_then(|v| v.get("value")).and_then(Value::as_str).unwrap_or("1");
     let hover = mouse.get("MouseHoverTime").and_then(|v| v.get("value")).and_then(Value::as_str).unwrap_or("400");
     let tracking_on = registry_u32(&tracking, "Win32PrioritySeparation", 0) == 0x26;
