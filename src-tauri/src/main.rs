@@ -18,7 +18,7 @@ fn relaunch_elevated() -> bool {
 
         // J4N Fix does not use command-line arguments for normal startup.
         // The "runas" verb triggers the standard Windows UAC consent prompt.
-        let result = ShellExecuteW(
+        let _result = ShellExecuteW(
             0,
             verb.as_ptr(),
             file.as_ptr(),
@@ -26,7 +26,9 @@ fn relaunch_elevated() -> bool {
             std::ptr::null(),
             SW_SHOWNORMAL,
         );
-        (result as isize) > 32
+        // The current non-elevated process must always exit. Only the new UAC-launched
+        // process is allowed to continue into the Tauri runtime.
+        false
     }
 }
 
