@@ -598,6 +598,37 @@ pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<B
                    ("SFIO Priority", "REG_SZ", if enabled { "High".to_string() } else { "Normal".to_string() }),
                ])],
         ),
+        "drag" => apply_registry_batch(
+            "Mouse Fix: Drag ClickLock",
+            &[
+                (MOUSE_KEY, &["ClickLock"], vec![("ClickLock", "REG_SZ", "1".to_string())]),
+                (DESKTOP_KEY, &["ClickLockTime"], vec![("ClickLockTime", "REG_DWORD", "1200".to_string())]),
+            ],
+        ),
+        "sensi" => apply_registry_change(
+            "Mouse Fix: Sensi 6/11",
+            MOUSE_KEY,
+            &["MouseSensitivity"],
+            &[("MouseSensitivity", "REG_SZ", "10".to_string())],
+        ),
+        "sensi_xy" => apply_registry_change(
+            "Mouse Fix: Sensi XY linear",
+            MOUSE_KEY,
+            &["MouseSpeed", "MouseThreshold1", "MouseThreshold2"],
+            &[
+                ("MouseSpeed", "REG_SZ", "0".to_string()),
+                ("MouseThreshold1", "REG_SZ", "0".to_string()),
+                ("MouseThreshold2", "REG_SZ", "0".to_string()),
+            ],
+        ),
+        "accessibility" => apply_registry_batch(
+            "Mouse Fix: Accessibility",
+            &[
+                (ACCESS_STICKY_KEY, &["Flags"], vec![("Flags", "REG_SZ", "506".to_string())]),
+                (ACCESS_TOGGLE_KEY, &["Flags"], vec![("Flags", "REG_SZ", "58".to_string())]),
+                (ACCESS_FILTER_KEY, &["Flags"], vec![("Flags", "REG_SZ", "122".to_string())]),
+            ],
+        ),
         _ => Err("Este ajuste ainda não está disponível nesta versão.".to_string()),
     }
 }
