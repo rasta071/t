@@ -12,14 +12,16 @@ import MouseModelsPage from './pages/MouseModelsPage';
 import BackupRestorePage from './pages/BackupRestorePage';
 import SubscriptionPage from './pages/SubscriptionPage';
 import SettingsPage from './pages/SettingsPage';
+import GeminiAssistantPage from './pages/GeminiAssistantPage';
 
 export default function App() {
   const [session, setSession] = useState(null);
   const [page, setPage] = useState('dashboard');
   const [backupTick, setBackupTick] = useState(0);
+  const refreshBackups = () => setBackupTick((value) => value + 1);
 
   if (!session?.valid) {
-    return <ActivationScreen onAuthenticated={(authData) => setSession(authData)} />;
+    return <ActivationScreen onAuthenticated={setSession} />;
   }
 
   return (
@@ -27,17 +29,16 @@ export default function App() {
       <Sidebar activePage={page} onSelect={setPage} />
       <main className="main-content">
         {page === 'dashboard' && <DashboardPage />}
-        {page === 'performance' && (
-          <PerformancePage onActionComplete={() => setBackupTick((n) => n + 1)} />
-        )}
-        {page === 'mouse' && <MouseOptimizationPage />}
-        {page === 'keyboard' && <KeyboardOptimizationPage />}
-        {page === 'gaming' && <GamingPage />}
+        {page === 'performance' && <PerformancePage onActionComplete={refreshBackups} />}
+        {page === 'mouse' && <MouseOptimizationPage onActionComplete={refreshBackups} />}
+        {page === 'keyboard' && <KeyboardOptimizationPage onActionComplete={refreshBackups} />}
+        {page === 'gaming' && <GamingPage onActionComplete={refreshBackups} />}
         {page === 'system' && <SystemToolsPage />}
         {page === 'customization' && <CustomizationPage />}
         {page === 'models3d' && <MouseModelsPage />}
         {page === 'backup' && <BackupRestorePage refreshSignal={backupTick} />}
         {page === 'subscription' && <SubscriptionPage session={session} />}
+        {page === 'assistant' && <GeminiAssistantPage session={session} />}
         {page === 'settings' && <SettingsPage />}
       </main>
     </div>
