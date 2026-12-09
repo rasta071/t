@@ -30,12 +30,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
+          package-manager-cache: false
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -79,7 +80,7 @@ jobs:
         run: npm run tauri -- build
 
       - name: Upload installers
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: J4N-Fix-Installers
           path: |
@@ -117,7 +118,7 @@ jobs:
 
       - name: Publish versioned release
         if: startsWith(github.ref_name, 'v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: J4N Fix ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}
@@ -129,7 +130,7 @@ jobs:
 
       - name: Publish update manifest
         if: startsWith(github.ref_name, 'v')
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const fs = require('fs');
