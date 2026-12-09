@@ -99,7 +99,7 @@ export default function App() {
         {page === 'subscription' && <SubscriptionPage session={session} />}
         {page === 'updates' && <UpdatesPage />}
         {page === 'assistant' && <GeminiAssistantPage session={session} />}
-        {page === 'settings' && <SettingsPage />}
+        {page === 'settings' && <SettingsPage onNavigate={setPage} />}
       </main>
     </div>
   );
