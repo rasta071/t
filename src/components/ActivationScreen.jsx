@@ -7,7 +7,7 @@ import {
   validateLicenseRemote,
 } from '../services/licenseClient';
 
-const PLAN_LABELS = { basic: 'Basic', plus: 'Plus', ultimate: 'Ultimate' };
+const PLAN_LABELS = { basic: 'Essential', plus: 'Performance', ultimate: 'Ultimate' };
 
 export default function ActivationScreen({ onAuthenticated }) {
   const initialKey = getRememberedKey();
