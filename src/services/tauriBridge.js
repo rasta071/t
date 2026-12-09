@@ -104,3 +104,14 @@ export async function logNativeEvent(level, message) {
     try { await invoke('log_client_event', { level, message }); } catch { /* não interrompe a operação principal */ }
   }
 }
+
+
+export async function getMouseTweaksNative() {
+  if (!isTauriRuntime()) throw new Error('O perfil avançado de mouse exige o aplicativo Windows.');
+  return await invoke('get_mouse_tweaks');
+}
+
+export async function setMouseTweakNative(name, enabled, confirmed = true) {
+  if (!isTauriRuntime()) throw new Error('Os ajustes avançados exigem o aplicativo Windows.');
+  return await invoke('set_mouse_tweak', { name, enabled, confirmed });
+}
