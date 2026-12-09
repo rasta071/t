@@ -372,3 +372,38 @@ button, input, select, textarea { font: inherit; }
  .precision-mouse-illustration { grid-column:1 / -1; grid-row:1; transform:scale(.75); margin:-24px 0; }
  .precision-toggle-list:last-child .precision-option { flex-direction:row; justify-content:flex-start; }
 }
+
+
+/* PvP page */
+.pvp-top-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+.pvp-panel { min-width:0; display:flex; flex-direction:column; padding:19px 20px; background:#101012; border:1px solid #29292e; border-radius:16px; }
+.pvp-panel-title { display:flex; align-items:center; gap:9px; color:#fafafa; font-size:16px; font-weight:650; }
+.pvp-panel-title svg { color:#a1a1aa; }
+.pvp-panel > p { margin:6px 0 15px; color:#71717a; font-size:11px; }
+.pvp-results { display:flex; flex-direction:column; gap:12px; min-height:88px; padding:5px 0 14px; }
+.pvp-result-row { display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:12px; }
+.pvp-result-row strong { color:#e4e4e7; font-weight:550; }
+.pvp-result-row span { color:#34d399; font-variant-numeric:tabular-nums; text-align:right; }
+.pvp-custom-label { display:block; margin:0 0 7px; color:#a1a1aa; font-size:10px; }
+.pvp-actions { display:flex; margin-top:12px; }
+.pvp-actions .btn-primary { width:100%; }
+.pvp-footnote { margin-top:12px; color:#71717a; font-size:9px; line-height:1.5; }
+.pvp-polling-value { margin:22px 0 8px; color:#fafafa; font-size:39px; font-weight:650; letter-spacing:-.05em; }
+.pvp-polling-value small { color:#a1a1aa; font-size:13px; font-weight:500; letter-spacing:0; }
+.pvp-polling-state { margin-bottom:18px; color:#fbbf24; font-size:11px; }
+.pvp-panel > .btn-secondary { display:flex; align-items:center; justify-content:center; gap:8px; }
+.pvp-section-label { margin:7px 0 0; color:#a1a1aa; font-size:9px; font-weight:800; letter-spacing:.16em; }
+.pvp-notice-panel p { margin-bottom:9px; max-width:760px; line-height:1.5; }
+.pvp-coming-soon { color:#fbbf24; font-size:10px; }
+@media(max-width:760px) { .pvp-top-grid { grid-template-columns:1fr; } }
+
+.settings-tools-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.settings-tool-card { min-width:0; display:flex; align-items:center; gap:12px; padding:13px; text-align:left; color:#fafafa; background:#101012; border:1px solid #29292e; border-radius:12px; cursor:pointer; }
+.settings-tool-card:hover { border-color:#71717a; background:#151518; }
+.settings-tool-icon { width:34px; height:34px; display:grid; place-items:center; color:#d4d4d8; background:#222226; border-radius:9px; }
+.settings-tool-card > span:nth-child(2) { display:flex; flex:1; min-width:0; flex-direction:column; gap:4px; }
+.settings-tool-card strong { font-size:12px; }
+.settings-tool-card small { color:#71717a; font-size:10px; line-height:1.4; }
+.settings-tool-arrow { color:#71717a; font-size:20px; }
+.settings-diagnostic-actions { display:flex; flex-wrap:wrap; gap:9px; }
+@media(max-width:620px) { .settings-tools-grid { grid-template-columns:1fr; } }
