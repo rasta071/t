@@ -71,6 +71,24 @@ fn reg_escape(value: &str) -> String {
 fn run_registry_edits(key: &str, edits: &[RegistryEdit]) -> Result<(), String> {
     if edits.is_empty() { return Ok(()); }
 
+    if key.starts_with("HKCU\\") {
+        for (name, value) in edits {
+            let output = match value {
+                Some((kind, raw)) => Command::new("reg")
+                    .args(["add", key, "/v", name, "/t", kind, "/d", raw, "/f"])
+                    .output(),
+                None => Command::new("reg")
+                    .args(["delete", key, "/v", name, "/f"])
+                    .output(),
+            }.map_err(|e| format!("Não foi possível alterar o Registro do usuário: {}", e))?;
+            if !output.status.success() {
+                return Err(format!("O Windows recusou a alteração de {}: {}",
+                    name, String::from_utf8_lossy(&output.stderr).trim()));
+            }
+        }
+        return Ok(());
+    }
+
     let section = if let Some(rest) = key.strip_prefix("HKLM\\") {
         format!("HKEY_LOCAL_MACHINE\\{}", rest)
     } else if let Some(rest) = key.strip_prefix("HKCU\\") {
@@ -106,7 +124,7 @@ fn run_registry_edits(key: &str, edits: &[RegistryEdit]) -> Result<(), String> {
     std::fs::write(&path, bytes)
         .map_err(|e| format!("Não foi possível preparar a alteração segura do Registro: {}", e))?;
 
-    let import_arguments = format!("import \\"{}\\"", path.to_string_lossy());
+    let import_arguments = format!("import \"{}\"", path.to_string_lossy());
     let escaped_arguments = import_arguments.replace('\'', "''");
     let script = format!(
         "$reg = Join-Path $env:windir 'System32\\reg.exe'; $p = Start-Process -FilePath $reg -ArgumentList '{}' -Verb RunAs -Wait -PassThru; exit $p.ExitCode",
