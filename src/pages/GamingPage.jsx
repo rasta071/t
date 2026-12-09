@@ -3,7 +3,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import { getOptimizationSettingsNative, setGameModeNative } from '../services/tauriBridge';
 
 export default function GamingPage({ onActionComplete }) {
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabled] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,7 @@ export default function GamingPage({ onActionComplete }) {
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Modo de Jogo do Windows</h3>
         <p>O Windows prioriza recursos do sistema enquanto um jogo está em execução. O J4N Fix altera somente as preferências do Game Bar relacionadas ao Modo de Jogo.</p>
-        <p><strong>Status lido do Registro:</strong> {loaded ? (enabled ? 'Ativado' : 'Desativado') : 'Lendo...'}</p>
+        <p><strong>Status lido do Registro:</strong> {!loaded ? 'Lendo...' : enabled == null ? 'Não definido no Registro' : enabled ? 'Ativado' : 'Desativado'}</p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button className="btn-primary" disabled={!loaded || busy || enabled} onClick={() => setPending(true)}>Ativar Modo de Jogo</button>
           <button className="btn-secondary" disabled={!loaded || busy || !enabled} onClick={() => setPending(false)}>Desativar Modo de Jogo</button>
