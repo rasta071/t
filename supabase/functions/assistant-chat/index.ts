@@ -108,6 +108,15 @@ Deno.serve(
       if (deviceError) throw deviceError;
       if (!device) return reply({ error: "Este computador não está vinculado à licença." }, 403);
 
+      const { data: quotaAllowed, error: quotaError } = await ctx.supabaseAdmin.rpc(
+        "consume_assistant_usage",
+        { p_license_id: license.id, p_hourly_limit: 30 },
+      );
+      if (quotaError) throw quotaError;
+      if (quotaAllowed !== true) {
+        return reply({ error: "Limite do assistente atingido: 30 perguntas por hora. Tente novamente mais tarde." }, 429);
+      }
+
       const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
       const transcript = history.map((item: Record<string, unknown>) => {
         const role = item?.role === "assistant" ? "Assistente" : "Usuário";
