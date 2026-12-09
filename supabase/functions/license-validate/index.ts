@@ -103,7 +103,9 @@ Deno.serve(
       if (claim?.allowed !== true) {
         return json({
           valid: false,
-          message: "Limite de computadores atingido.",
+          message: claim?.reason === "permanent_device_binding" || claim?.reason === "binding_revoked"
+            ? "Esta KEY já foi vinculada a outro computador ou instalação. Para reativar, será necessário confirmar uma reativação paga."
+            : "Não foi possível vincular este computador.",
           max_devices: claim?.device_limit ?? deviceLimit,
           active_devices: claim?.active_devices ?? 0,
         }, 409);
