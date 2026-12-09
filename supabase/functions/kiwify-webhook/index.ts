@@ -79,16 +79,16 @@ async function decryptLicenseKey(ciphertext: string, ivBase64: string, secret: s
 
 function generateLicenseKey(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const random = crypto.getRandomValues(new Uint8Array(24));
+  const random = crypto.getRandomValues(new Uint8Array(16));
   const parts: string[] = [];
   for (let part = 0; part < 4; part++) {
     let value = "";
-    for (let index = 0; index < 6; index++) {
-      value += alphabet[random[part * 6 + index] % alphabet.length];
+    for (let index = 0; index < 4; index++) {
+      value += alphabet[random[part * 4 + index] % alphabet.length];
     }
     parts.push(value);
   }
-  return "J4N-" + parts.join("-");
+  return "J4NF-" + parts.join("-");
 }
 
 function escapeHtml(value: string): string {

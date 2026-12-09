@@ -14,6 +14,8 @@ function json(data: unknown, status = 200) {
   });
 }
 
+const LICENSE_KEY_PATTERN = /^J4NF-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}(?:-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}){3}$/;
+
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value.trim()));
   return Array.from(new Uint8Array(digest))
@@ -33,15 +35,15 @@ Deno.serve(
       const deviceName = typeof body?.device_name === "string"
         ? body.device_name.trim().slice(0, 100) : null;
 
-      if (typeof licenseKey !== "string" || licenseKey.trim().length < 20 || licenseKey.length > 200) {
-        return json({ activated: false, message: "KEY inválida." }, 400);
+      if (typeof licenseKey !== "string" || !LICENSE_KEY_PATTERN.test(licenseKey.trim().toUpperCase())) {
+        return json({ activated: false, message: "Formato de KEY inválido. Use J4NF-XXXX-XXXX-XXXX-XXXX." }, 400);
       }
       if (typeof deviceId !== "string" || deviceId.trim().length < 16 || deviceId.length > 256) {
         return json({ activated: false, message: "Identificação do dispositivo inválida." }, 400);
       }
 
       const now = Date.now();
-      const keyHash = await sha256(licenseKey.toUpperCase());
+      const keyHash = await sha256(licenseKey.trim().toUpperCase());
       const fingerprintHash = await sha256(deviceId);
       const { data: license, error: licenseError } = await ctx.supabaseAdmin
         .from("licenses")

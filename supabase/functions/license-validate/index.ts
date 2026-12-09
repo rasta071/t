@@ -14,6 +14,8 @@ function json(data: unknown, status = 200) {
   });
 }
 
+const LICENSE_KEY_PATTERN = /^J4NF-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}(?:-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}){3}$/;
+
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value.trim()));
   return Array.from(new Uint8Array(digest))
@@ -33,8 +35,8 @@ Deno.serve(
       const licenseKey = body?.license_key;
       const deviceHash = body?.device_hash;
 
-      if (typeof licenseKey !== "string" || licenseKey.trim().length < 20 || licenseKey.length > 200) {
-        return json({ valid: false, message: "Licença inválida." }, 400);
+      if (typeof licenseKey !== "string" || !LICENSE_KEY_PATTERN.test(licenseKey.trim().toUpperCase())) {
+        return json({ valid: false, status: "invalid_key", message: "Formato de KEY inválido. Use J4NF-XXXX-XXXX-XXXX-XXXX." }, 400);
       }
       if (typeof deviceHash !== "string" || deviceHash.trim().length < 16 || deviceHash.length > 256) {
         return json({ valid: false, message: "Identificação do dispositivo inválida." }, 400);
@@ -43,7 +45,7 @@ Deno.serve(
       const now = Date.now();
       // License keys are canonicalized to uppercase; device fingerprints are
       // hashed exactly as emitted by the native Tauri backend to preserve bindings.
-      const keyHash = await sha256(licenseKey.toUpperCase());
+      const keyHash = await sha256(licenseKey.trim().toUpperCase());
       const fingerprintHash = await sha256(deviceHash);
 
       const { data: license, error: licenseError } = await ctx.supabaseAdmin
