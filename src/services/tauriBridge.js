@@ -115,3 +115,9 @@ export async function setMouseTweakNative(name, enabled, confirmed = true) {
   if (!isTauriRuntime()) throw new Error('Os ajustes avançados exigem o aplicativo Windows.');
   return await invoke('set_mouse_tweak', { name, enabled, confirmed });
 }
+
+
+export async function testConnectionNative(customHost = '') {
+  if (!isTauriRuntime()) throw new Error('Teste de conexão disponível apenas no aplicativo Windows.');
+  return await invoke('test_connection', { customHost: customHost.trim() || null });
+}
