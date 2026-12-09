@@ -1,0 +1,9 @@
+{
+  "version": "1.2.0",
+  "pub_date": "2026-12-09T21:30:39.3361722Z",
+  "notes": "Melhorias de dispositivos, perfil, atualizações e interface.",
+  "windows": {
+    "sha256": "bbc8531e9fbf2af8974797ad97e513de18bb83af9ac4f0bc1148d0af0e6d51bf",
+    "url": "https://github.com/rasta071/t/releases/download/v1.2.0/J4N-Fix-setup.exe"
+  }
+}
