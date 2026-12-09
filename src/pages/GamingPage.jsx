@@ -28,9 +28,9 @@ export default function GamingPage({ onActionComplete }) {
     try {
       const backup = await setGameModeNative(pending, true);
       setEnabled(pending);
-      setMessage(\`Modo de Jogo \${pending ? 'ativado' : 'desativado'}. Backup salvo: \${backup.id}\`);
+      setMessage(`Modo de Jogo ${pending ? 'ativado' : 'desativado'}. Backup salvo: ${backup.id}`);
       onActionComplete?.();
-    } catch (error) { setMessage(\`Falha: \${error.message || error}\`); }
+    } catch (error) { setMessage(`Falha: ${error.message || error}`); }
     finally { setBusy(false); setPending(null); }
   };
 
