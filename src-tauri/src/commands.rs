@@ -57,16 +57,99 @@ fn query_registry_values(_key: &str, _names: &[&str]) -> Result<Value, String> {
     Err("Esta função está disponível apenas no Windows.".to_string())
 }
 
+type RegistryEdit = (String, Option<(String, String)>);
+
+#[cfg(target_os = "windows")]
+fn reg_escape(value: &str) -> String {
+    value.replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\r', "\\r")
+        .replace('\n', "\\n")
+}
+
+#[cfg(target_os = "windows")]
+fn run_registry_edits(key: &str, edits: &[RegistryEdit]) -> Result<(), String> {
+    if edits.is_empty() { return Ok(()); }
+
+    let section = if let Some(rest) = key.strip_prefix("HKLM\\") {
+        format!("HKEY_LOCAL_MACHINE\\{}", rest)
+    } else if let Some(rest) = key.strip_prefix("HKCU\\") {
+        format!("HKEY_CURRENT_USER\\{}", rest)
+    } else {
+        return Err("Destino de Registro não permitido.".to_string());
+    };
+
+    let mut reg_text = String::from("Windows Registry Editor Version 5.00\r\n\r\n");
+    reg_text.push_str(&format!("[{}]\r\n", section));
+    for (name, value) in edits {
+        let escaped_name = reg_escape(name);
+        match value {
+            None => reg_text.push_str(&format!("\"{}\"=-\r\n", escaped_name)),
+            Some((kind, raw)) if kind == "REG_SZ" => {
+                reg_text.push_str(&format!("\"{}\"=\"{}\"\r\n", escaped_name, reg_escape(raw)));
+            }
+            Some((kind, raw)) if kind == "REG_DWORD" => {
+                let trimmed = raw.trim();
+                let number = trimmed.strip_prefix("0x").or_else(|| trimmed.strip_prefix("0X"))
+                    .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                    .or_else(|| trimmed.parse::<u32>().ok())
+                    .ok_or_else(|| format!("Valor DWORD inválido para {}.", name))?;
+                reg_text.push_str(&format!("\"{}\"=dword:{:08x}\r\n", escaped_name, number));
+            }
+            Some(_) => return Err(format!("Tipo de Registro não permitido para {}.", name)),
+        }
+    }
+
+    let path = std::env::temp_dir().join(format!("J4NFix-{}.reg", uuid::Uuid::new_v4()));
+    let mut bytes = vec![0xff, 0xfe];
+    for unit in reg_text.encode_utf16() { bytes.extend_from_slice(&unit.to_le_bytes()); }
+    std::fs::write(&path, bytes)
+        .map_err(|e| format!("Não foi possível preparar a alteração segura do Registro: {}", e))?;
+
+    let import_arguments = format!("import \\"{}\\"", path.to_string_lossy());
+    let escaped_arguments = import_arguments.replace('\'', "''");
+    let script = format!(
+        "$reg = Join-Path $env:windir 'System32\\reg.exe'; $p = Start-Process -FilePath $reg -ArgumentList '{}' -Verb RunAs -Wait -PassThru; exit $p.ExitCode",
+        escaped_arguments
+    );
+
+    let output = Command::new("powershell.exe")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script])
+        .output()
+        .map_err(|e| format!("Não foi possível solicitar permissão do Windows (UAC): {}", e));
+    let _ = std::fs::remove_file(&path);
+    let output = output?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        Err(if detail.is_empty() {
+            "O Windows não autorizou a alteração do Registro. Confira a solicitação do UAC e tente novamente.".to_string()
+        } else {
+            format!("O Windows não autorizou a alteração do Registro: {}", detail)
+        })
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn run_registry_edits(_key: &str, _edits: &[RegistryEdit]) -> Result<(), String> {
+    Err("Esta função está disponível apenas no Windows.".to_string())
+}
+
+fn registry_edits_from_values(values: &[(&str, &str, String)]) -> Vec<RegistryEdit> {
+    values.iter().map(|(name, kind, value)| (
+        (*name).to_string(),
+        Some(((*kind).to_string(), value.clone())),
+    )).collect()
+}
+
+fn apply_registry_values(key: &str, values: &[(&str, &str, String)]) -> Result<(), String> {
+    run_registry_edits(key, &registry_edits_from_values(values))
+}
+
 #[cfg(target_os = "windows")]
 fn set_registry_value(key: &str, name: &str, kind: &str, value: &str) -> Result<(), String> {
-    let output = Command::new("reg")
-        .args(["add", key, "/v", name, "/t", kind, "/d", value, "/f"])
-        .output()
-        .map_err(|e| format!("Não foi possível alterar o Registro: {}", e))?;
-    if output.status.success() { Ok(()) } else {
-        Err(format!("O Windows recusou a alteração de {}: {}",
-            name, String::from_utf8_lossy(&output.stderr).trim()))
-    }
+    apply_registry_values(key, &[(name, kind, value.to_string())])
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -76,14 +159,7 @@ fn set_registry_value(_key: &str, _name: &str, _kind: &str, _value: &str) -> Res
 
 #[cfg(target_os = "windows")]
 fn delete_registry_value(key: &str, name: &str) -> Result<(), String> {
-    let output = Command::new("reg")
-        .args(["delete", key, "/v", name, "/f"])
-        .output()
-        .map_err(|e| format!("Não foi possível restaurar o Registro: {}", e))?;
-    if output.status.success() { Ok(()) } else {
-        Err(format!("Não foi possível restaurar o valor {}: {}",
-            name, String::from_utf8_lossy(&output.stderr).trim()))
-    }
+    run_registry_edits(key, &[(name.to_string(), None)])
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -115,18 +191,18 @@ fn restore_registry_snapshot(key: &str, snapshot: &Value) -> Result<(), String> 
     };
     let object = snapshot.as_object()
         .ok_or_else(|| "Backup do Registro inválido.".to_string())?;
+    let mut edits: Vec<RegistryEdit> = Vec::new();
     for (name, saved) in object {
         if !allowed.contains(&name.as_str()) {
             return Err(format!("Valor de Registro não permitido: {}", name));
         }
         if saved.is_null() {
             // Values that did not exist before the change must be absent after restore.
-            // Check first so an already-absent value is treated as successfully restored.
             let current = query_registry_values(key, &[name])?;
             if current.get(name).map(Value::is_null).unwrap_or(true) {
                 continue;
             }
-            delete_registry_value(key, name)?;
+            edits.push((name.clone(), None));
             continue;
         }
         let kind = saved.get("kind").and_then(Value::as_str)
@@ -136,18 +212,9 @@ fn restore_registry_snapshot(key: &str, snapshot: &Value) -> Result<(), String> 
         if kind != "REG_SZ" && kind != "REG_DWORD" {
             return Err("Tipo de Registro não permitido para restauração.".to_string());
         }
-        #[cfg(target_os = "windows")]
-        {
-            let output = Command::new("reg")
-                .args(["add", key, "/v", name, "/t", kind, "/d", value, "/f"])
-                .output()
-                .map_err(|e| format!("Falha ao restaurar Registro: {}", e))?;
-            if !output.status.success() {
-                return Err(format!("Falha ao restaurar {}: {}",
-                    name, String::from_utf8_lossy(&output.stderr).trim()));
-            }
-        }
+        edits.push((name.clone(), Some((kind.to_string(), value.to_string()))));
     }
+    run_registry_edits(key, &edits)?;
     refresh_user_settings();
     Ok(())
 }
@@ -160,22 +227,20 @@ fn apply_registry_change(label: &str, key: &str, names: &[&str],
         .collect());
     let entry = backup::create_backup(
         label, &format!("registry:{}", key), previous.clone(), applied)?;
-    for (name, kind, value) in values {
-        if let Err(error) = set_registry_value(key, name, kind, value) {
-            if let Err(rollback_error) = restore_registry_snapshot(key, &previous) {
-                let _ = backup::mark_recovery_required(&entry.id);
-                write_log("ERROR", &format!(
-                    "{} falhou e a reversão automática também falhou; backup {} mantido. Erro original: {}; erro de reversão: {}",
-                    label, entry.id, error, rollback_error
-                ));
-                return Err(format!(
-                    "{}. A reversão automática também falhou; use o backup {} em Backup e restauração. Detalhe: {}",
-                    error, entry.id, rollback_error
-                ));
-            }
-            let _ = backup::delete_backup(&entry.id);
-            return Err(error);
+    if let Err(error) = apply_registry_values(key, values) {
+        if let Err(rollback_error) = restore_registry_snapshot(key, &previous) {
+            let _ = backup::mark_recovery_required(&entry.id);
+            write_log("ERROR", &format!(
+                "{} falhou e a reversão automática também falhou; backup {} mantido. Erro original: {}; erro de reversão: {}",
+                label, entry.id, error, rollback_error
+            ));
+            return Err(format!(
+                "{}. A reversão automática também falhou; use o backup {} em Backup e restauração. Detalhe: {}",
+                error, entry.id, rollback_error
+            ));
         }
+        let _ = backup::delete_backup(&entry.id);
+        return Err(error);
     }
     refresh_user_settings();
     write_log("INFO", &format!("{} aplicado; backup {}", label, entry.id));
@@ -264,31 +329,29 @@ fn apply_registry_batch(
     let applied = Value::Object(applied_map);
     let entry = backup::create_backup(label, "registry_batch", previous.clone(), applied)?;
     for (key, _names, values) in changes {
-        for (name, kind, value) in values {
-            if let Err(error) = set_registry_value(key, name, kind, value) {
-                let mut rollback_errors = Vec::new();
-                if let Some(snapshots) = previous.as_object() {
-                    for (restore_key, snapshot) in snapshots {
-                        if let Err(rollback_error) = restore_registry_snapshot(restore_key, snapshot) {
-                            rollback_errors.push(format!("{}: {}", restore_key, rollback_error));
-                        }
+        if let Err(error) = apply_registry_values(key, values) {
+            let mut rollback_errors = Vec::new();
+            if let Some(snapshots) = previous.as_object() {
+                for (restore_key, snapshot) in snapshots {
+                    if let Err(rollback_error) = restore_registry_snapshot(restore_key, snapshot) {
+                        rollback_errors.push(format!("{}: {}", restore_key, rollback_error));
                     }
                 }
-                if !rollback_errors.is_empty() {
-                    let details = rollback_errors.join("; ");
-                    let _ = backup::mark_recovery_required(&entry.id);
-                    write_log("ERROR", &format!(
-                        "{} falhou e a reversão automática ficou incompleta; backup {} mantido. Erro original: {}; erros de reversão: {}",
-                        label, entry.id, error, details
-                    ));
-                    return Err(format!(
-                        "{}. A reversão automática ficou incompleta. Use o backup {} em Backup e restauração. Detalhes: {}",
-                        error, entry.id, details
-                    ));
-                }
-                let _ = backup::delete_backup(&entry.id);
-                return Err(error);
             }
+            if !rollback_errors.is_empty() {
+                let details = rollback_errors.join("; ");
+                let _ = backup::mark_recovery_required(&entry.id);
+                write_log("ERROR", &format!(
+                    "{} falhou e a reversão automática ficou incompleta; backup {} mantido. Erro original: {}; erros de reversão: {}",
+                    label, entry.id, error, details
+                ));
+                return Err(format!(
+                    "{}. A reversão automática ficou incompleta. Use o backup {} em Backup e restauração. Detalhes: {}",
+                    error, entry.id, details
+                ));
+            }
+            let _ = backup::delete_backup(&entry.id);
+            return Err(error);
         }
     }
     refresh_user_settings();
