@@ -20,6 +20,11 @@ pub fn list_backups() -> Result<Vec<BackupEntry>, String> {
 
 #[cfg(target_os = "windows")]
 fn query_registry_values(key: &str, names: &[&str]) -> Result<Value, String> {
+    let mut values = Map::new();
+    for name in names {
+        values.insert((*name).to_string(), Value::Null);
+    }
+
     let output = Command::new("reg")
         .args(["query", key])
         .output()
@@ -35,11 +40,6 @@ fn query_registry_values(key: &str, names: &[&str]) -> Result<Value, String> {
             return Ok(Value::Object(values));
         }
         return Err(format!("Falha ao consultar configurações do Windows: {}", message));
-    }
-
-    let mut values = Map::new();
-    for name in names {
-        values.insert((*name).to_string(), Value::Null);
     }
     for line in String::from_utf8_lossy(&output.stdout).lines() {
         let mut parts = line.split_whitespace();
