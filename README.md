@@ -8,7 +8,7 @@ Aplicativo desktop para Windows 10/11 construído com React, Vite, Tauri (Rust) 
 - Plano de energia do Windows, preferências globais do ponteiro, repetição do teclado e Modo de Jogo. Esses ajustes não alteram DPI, polling rate ou firmware dos periféricos.
 - Backups reais para alterações reversíveis; limpeza de temporários registrada separadamente como operação não reversível.
 - Personalização local do tema e cor de destaque.
-- Visualizador 3D de referências Sketchfab com licença CC BY e atribuição visível no aplicativo. O Attack Shark X3 usa prévia genérica até existir CAD com licença comercial verificável.
+- Visualizador 3D local original, com montagem explodida e animação de reagrupamento. O modelo é genérico e não representa CAD oficial ou dimensões de um periférico de marca.
 - Validação de licença e vínculo de dispositivo no backend.
 - Emissão de licença e renovação Kiwify com fila de e-mail criptografada.
 - Assistente técnico Gemini protegido por licença/dispositivo e limitado a 30 mensagens por hora por licença.
@@ -76,7 +76,7 @@ Crie a chave em https://aistudio.google.com/apikey e grave-a somente nos secrets
 - Temperatura de CPU/GPU depende de sensores/driver compatíveis; o aplicativo informa quando o sensor não está disponível.
 - O consumo/ganho de FPS não é garantido: depende do jogo, driver, sistema e hardware.
 - As opções de mouse e teclado atualmente alteram preferências do Windows; não configuram DPI, polling rate, Rapid Trigger, ponto de atuação ou firmware dos periféricos.
-- O perfil Attack Shark X3 mostra uma prévia 3D genérica. Ainda não foi localizado um CAD oficial/licenciado para uso comercial. O modelo Logitech na biblioteca é apenas uma referência Sketchfab sob CC BY, com atribuição.
+- O visualizador 3D integrado é uma demonstração geométrica original e genérica; não é um CAD oficial, não promete dimensões reais de um mouse comercial e não substitui integração com drivers/firmware do fabricante.
 - O assistente Gemini depende de `GEMINI_API_KEY` e de um modelo válido configurados nos secrets do Supabase.
 - A entrega automática da licença depende de `KIWIFY_WEBHOOK_TOKEN`, `RESEND_API_KEY`, `LICENSE_DELIVERY_FROM` em domínio verificado e `LICENSE_ENCRYPTION_KEY`.
 - A integração Kiwify está cadastrada, mas deve receber um evento de teste aprovado e ter a entrega do e-mail confirmada antes da primeira venda real.
