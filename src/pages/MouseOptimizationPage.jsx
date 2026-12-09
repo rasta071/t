@@ -5,8 +5,20 @@ import Mouse3DViewer from '../components/Mouse3DViewer';
 import { getOptimizationSettingsNative, setMouseSettingsNative } from '../services/tauriBridge';
 
 const MOUSE_MODELS = [
-  { id: 'attack_shark_x3', name: 'Attack Shark X3', detail: 'Perfil selecionado • opções abaixo alteram as preferências globais do Windows', badge: 'ATTACK SHARK' },
-  { id: 'ergonomic', name: 'Mouse ergonômico universal', detail: 'Perfil universal • opções abaixo alteram as preferências globais do Windows', badge: 'UNIVERSAL' },
+  {
+    id: 'attack_shark_x3',
+    preview: 'generic_mouse',
+    name: 'Attack Shark X3',
+    detail: 'Perfil selecionado • prévia 3D genérica, sem CAD oficial disponível',
+    badge: 'ATTACK SHARK',
+  },
+  {
+    id: 'logitech_g_pro_x_superlight',
+    preview: 'logitech_g_pro_x_superlight',
+    name: 'Logitech G PRO X SUPERLIGHT',
+    detail: 'Modelo 3D de referência com licença CC BY e crédito ao autor',
+    badge: 'LOGITECH',
+  },
 ];
 
 export default function MouseOptimizationPage({ onActionComplete }) {
@@ -83,13 +95,13 @@ export default function MouseOptimizationPage({ onActionComplete }) {
             <div className="device-card-label"><Mouse size={15} /> REFERÊNCIA VISUAL 3D</div>
             <span className="device-subtle-tag">SKETCHFAB</span>
           </div>
-          <Mouse3DViewer profile="generic_mouse" autoRotate />
+          <Mouse3DViewer profile={selected.preview} autoRotate />
           <div className="device-model-caption">
             <strong>{selected.name}</strong>
             <span>Prévia 3D genérica; não é uma reprodução CAD oficial deste dispositivo.</span>
           </div>
           <p className="device-disclaimer">
-            Os controles ao lado alteram apenas a velocidade e a aceleração globais do ponteiro do Windows. Eles não modificam DPI, polling rate, botões, firmware ou memória interna do mouse.
+            Para o Attack Shark X3, ainda não foi encontrado um CAD 3D autorizado para uso comercial; por isso a prévia é genérica. O Logitech usa um modelo Sketchfab CC BY com crédito visível. Os controles ao lado alteram apenas a velocidade e a aceleração globais do ponteiro do Windows — não modificam DPI, polling rate, botões, firmware ou memória interna.
           </p>
         </section>
 
