@@ -1,3 +1,4 @@
+
 import { getDeviceHashSafe } from './tauriBridge';
 
 const STORAGE_KEY = 'j4nfix_saved_license_key';
@@ -18,7 +19,7 @@ export function setRememberedKey(key, remember) {
       localStorage.removeItem(STORAGE_KEY);
     }
   } catch {
-    // Falha de armazenamento local tratada sem quebrar ativação
+    // Falha de armazenamento local
   }
 }
 
@@ -30,29 +31,40 @@ export async function validateLicenseRemote(licenseKey) {
     return {
       valid: false,
       status: 'unconfigured',
-      message: 'Supabase não configurado (.env). Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY.',
+      message: 'Supabase não configurado.',
     };
   }
 
-  const deviceHash = await getDeviceHashSafe();
-
   try {
-    const response = await fetch(`${supabaseUrl}/functions/v1/validate-license`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-        Authorization: `Bearer ${anonKey}`,
-      },
-      body: JSON.stringify({
-        licenseKey: licenseKey.trim().toUpperCase(),
-        deviceHash,
-        deviceLabel: navigator.platform || 'Windows',
-      }),
-    });
+    const response = await fetch(
+      `${supabaseUrl}/functions/v1/license-validate2`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: anonKey,
+          Authorization: `Bearer ${anonKey}`,
+        },
+        body: JSON.stringify({
+          license_key: licenseKey.trim().toUpperCase(),
+        }),
+      }
+    );
 
-    return await response.json();
-  } catch {
+    const result = await response.json();
+
+    if (!response.ok) {
+      return {
+        valid: false,
+        status: 'server_error',
+        message: result.message || result.error || 'Erro ao validar licença.',
+      };
+    }
+
+    return result;
+  } catch (error) {
+    console.error('Erro ao conectar com Supabase:', error);
+
     return {
       valid: false,
       status: 'connection_error',
@@ -60,3 +72,4 @@ export async function validateLicenseRemote(licenseKey) {
     };
   }
 }
+
