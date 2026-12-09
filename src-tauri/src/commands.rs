@@ -50,9 +50,9 @@ fn query_registry_values(_key: &str, _names: &[&str]) -> Result<Value, String> {
 }
 
 #[cfg(target_os = "windows")]
-fn set_registry_value(key: &str, name: &str, value: &str) -> Result<(), String> {
+fn set_registry_value(key: &str, name: &str, kind: &str, value: &str) -> Result<(), String> {
     let output = Command::new("reg")
-        .args(["add", key, "/v", name, "/t", "REG_SZ", "/d", value, "/f"])
+        .args(["add", key, "/v", name, "/t", kind, "/d", value, "/f"])
         .output()
         .map_err(|e| format!("Não foi possível alterar o Registro: {}", e))?;
     if output.status.success() { Ok(()) } else {
@@ -62,7 +62,7 @@ fn set_registry_value(key: &str, name: &str, value: &str) -> Result<(), String> 
 }
 
 #[cfg(not(target_os = "windows"))]
-fn set_registry_value(_key: &str, _name: &str, _value: &str) -> Result<(), String> {
+fn set_registry_value(_key: &str, _name: &str, _kind: &str, _value: &str) -> Result<(), String> {
     Err("Esta função está disponível apenas no Windows.".to_string())
 }
 
@@ -135,15 +135,15 @@ fn restore_registry_snapshot(key: &str, snapshot: &Value) -> Result<(), String> 
 }
 
 fn apply_registry_change(label: &str, key: &str, names: &[&str],
-                         values: &[(&str, String)]) -> Result<BackupEntry, String> {
+                         values: &[(&str, &str, String)]) -> Result<BackupEntry, String> {
     let previous = query_registry_values(key, names)?;
     let applied = Value::Object(values.iter()
-        .map(|(name, value)| ((*name).to_string(), json!({"kind":"REG_SZ","value":value})))
+        .map(|(name, kind, value)| ((*name).to_string(), json!({"kind":kind,"value":value})))
         .collect());
     let entry = backup::create_backup(
         label, &format!("registry:{}", key), previous.clone(), applied)?;
-    for (name, value) in values {
-        if let Err(error) = set_registry_value(key, name, value) {
+    for (name, kind, value) in values {
+        if let Err(error) = set_registry_value(key, name, kind, value) {
             let _ = restore_registry_snapshot(key, &previous);
             let _ = backup::delete_backup(&entry.id);
             return Err(error);
@@ -231,10 +231,10 @@ pub fn set_mouse_settings(sensitivity: i32, enhance_precision: bool,
         "Configurações do mouse", MOUSE_KEY,
         &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2"],
         &[
-            ("MouseSensitivity", sensitivity.to_string()),
-            ("MouseSpeed", accel),
-            ("MouseThreshold1", threshold),
-            ("MouseThreshold2", threshold2),
+            ("MouseSensitivity", "REG_SZ", sensitivity.to_string()),
+            ("MouseSpeed", "REG_SZ", accel),
+            ("MouseThreshold1", "REG_SZ", threshold),
+            ("MouseThreshold2", "REG_SZ", threshold2),
         ],
     )
 }
@@ -252,8 +252,8 @@ pub fn set_keyboard_settings(repeat_rate: i32, repeat_delay: i32,
         "Configurações do teclado", KEYBOARD_KEY,
         &["KeyboardSpeed", "KeyboardDelay"],
         &[
-            ("KeyboardSpeed", repeat_rate.to_string()),
-            ("KeyboardDelay", repeat_delay.to_string()),
+            ("KeyboardSpeed", "REG_SZ", repeat_rate.to_string()),
+            ("KeyboardDelay", "REG_SZ", repeat_delay.to_string()),
         ],
     )
 }
@@ -266,7 +266,7 @@ pub fn set_game_mode(enabled: bool, confirmed: bool) -> Result<BackupEntry, Stri
     apply_registry_change(
         if enabled { "Modo de Jogo do Windows: ativado" } else { "Modo de Jogo do Windows: desativado" },
         GAMEBAR_KEY, &["AllowAutoGameMode", "AutoGameModeEnabled"],
-        &[("AllowAutoGameMode", value.clone()), ("AutoGameModeEnabled", value)],
+        &[("AllowAutoGameMode", "REG_DWORD", value.clone()), ("AutoGameModeEnabled", "REG_DWORD", value)],
     )
 }
 
