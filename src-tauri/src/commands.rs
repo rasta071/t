@@ -539,9 +539,9 @@ pub fn get_mouse_tweaks() -> Result<Value, String> {
         "islc": {"enabled": islc_on, "available": true, "requires_reboot": true},
         "flags": {"enabled": flags_on, "available": true, "requires_reboot": false},
         "drag": {"enabled": clicklock_enabled, "available": true, "requires_reboot": false},
-        "sensi": {"enabled": has_active_mouse_backup("Mouse Fix: Sensi 6/11"), "available": true, "requires_reboot": false},
+        "sensi": {"enabled": has_active_mouse_backup("Mouse Fix: Sensi 6/11") && registry_u32(&mouse, "MouseSensitivity", 0) == 10, "available": true, "requires_reboot": false},
         "timer": {"enabled": timer_1ms_is_active(), "available": true, "requires_reboot": false},
-        "sensi_xy": {"enabled": has_active_mouse_backup("Mouse Fix: Sensi XY linear"), "available": true, "requires_reboot": false},
+        "sensi_xy": {"enabled": has_active_mouse_backup("Mouse Fix: Sensi XY linear") && mouse_speed == "0" && registry_u32(&mouse, "MouseThreshold1", 1) == 0 && registry_u32(&mouse, "MouseThreshold2", 1) == 0, "available": true, "requires_reboot": false},
         "accessibility": {"enabled":
             sticky.get("Flags").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("506")
             && toggle.get("Flags").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("58")
