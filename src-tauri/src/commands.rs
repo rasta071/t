@@ -103,9 +103,14 @@ fn refresh_user_settings() {}
 
 fn restore_registry_snapshot(key: &str, snapshot: &Value) -> Result<(), String> {
     let allowed = match key {
-        MOUSE_KEY => &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2"][..],
+        MOUSE_KEY => &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2", "MouseHoverTime"][..],
         KEYBOARD_KEY => &["KeyboardSpeed", "KeyboardDelay"][..],
         GAMEBAR_KEY => &["AllowAutoGameMode", "AutoGameModeEnabled"][..],
+        r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl" => &["Win32PrioritySeparation"][..],
+        r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\USB" => &["DisableSelectiveSuspend"][..],
+        r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters" => &["MouseDataQueueSize"][..],
+        r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management" => &["DisablePagingExecutive"][..],
+        r"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games" => &["GPU Priority", "Priority", "Scheduling Category", "SFIO Priority"][..],
         _ => return Err("Destino de restauração não permitido.".to_string()),
     };
     let object = snapshot.as_object()
@@ -223,6 +228,153 @@ pub fn get_optimization_settings() -> Result<Value, String> {
     Ok(json!({"mouse": mouse, "keyboard": keyboard, "gaming": gaming}))
 }
 
+
+// Apply a coordinated group of registry changes under one recoverable backup.
+fn apply_registry_batch(
+    label: &str,
+    changes: &[(&str, &[&str], Vec<(&str, &str, String)>)],
+) -> Result<BackupEntry, String> {
+    let mut previous_map = Map::new();
+    let mut applied_map = Map::new();
+    for (key, names, values) in changes {
+        previous_map.insert((*key).to_string(), query_registry_values(key, names)?);
+        applied_map.insert(
+            (*key).to_string(),
+            Value::Object(values.iter().map(|(name, kind, value)| {
+                ((*name).to_string(), json!({"kind": kind, "value": value}))
+            }).collect()),
+        );
+    }
+    let previous = Value::Object(previous_map);
+    let applied = Value::Object(applied_map);
+    let entry = backup::create_backup(label, "registry_batch", previous.clone(), applied)?;
+    for (key, _names, values) in changes {
+        for (name, kind, value) in values {
+            if let Err(error) = set_registry_value(key, name, kind, value) {
+                if let Some(snapshots) = previous.as_object() {
+                    for (restore_key, snapshot) in snapshots {
+                        let _ = restore_registry_snapshot(restore_key, snapshot);
+                    }
+                }
+                let _ = backup::delete_backup(&entry.id);
+                return Err(error);
+            }
+        }
+    }
+    refresh_user_settings();
+    write_log("INFO", &format!("{} aplicado; backup {}", label, entry.id));
+    Ok(entry)
+}
+
+fn registry_u32(snapshot: &Value, name: &str, default: u32) -> u32 {
+    snapshot.get(name)
+        .and_then(|v| v.get("value"))
+        .and_then(Value::as_str)
+        .and_then(|raw| {
+            let value = raw.trim();
+            value.strip_prefix("0x")
+                .or_else(|| value.strip_prefix("0X"))
+                .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                .or_else(|| value.parse::<u32>().ok())
+        })
+        .unwrap_or(default)
+}
+
+#[tauri::command]
+pub fn get_mouse_tweaks() -> Result<Value, String> {
+    let mouse = query_registry_values(MOUSE_KEY,
+        &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2", "MouseHoverTime"])?;
+    let tracking = query_registry_values(
+        r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+        &["Win32PrioritySeparation"])?;
+    let usb = query_registry_values(
+        r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\USB",
+        &["DisableSelectiveSuspend"])?;
+    let queue = query_registry_values(
+        r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters",
+        &["MouseDataQueueSize"])?;
+    let memory = query_registry_values(
+        r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        &["DisablePagingExecutive"])?;
+    let games = query_registry_values(
+        r"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+        &["GPU Priority", "Priority", "Scheduling Category", "SFIO Priority"])?;
+    let mouse_speed = mouse.get("MouseSpeed").and_then(|v| v.get("value")).and_then(Value::as_str).unwrap_or("1");
+    let hover = mouse.get("MouseHoverTime").and_then(|v| v.get("value")).and_then(Value::as_str).unwrap_or("400");
+    let tracking_on = registry_u32(&tracking, "Win32PrioritySeparation", 0) == 0x26;
+    let flick_on = hover == "8" && registry_u32(&usb, "DisableSelectiveSuspend", 0) == 1;
+    let queue_on = registry_u32(&queue, "MouseDataQueueSize", 100) == 20;
+    let islc_on = registry_u32(&memory, "DisablePagingExecutive", 0) == 1;
+    let flags_on = registry_u32(&games, "Priority", 0) == 6
+        && games.get("Scheduling Category").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("High")
+        && games.get("SFIO Priority").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("High");
+    Ok(json!({
+        "mouse_precision": {"enabled": mouse_speed == "0", "available": true, "requires_reboot": false},
+        "tracking": {"enabled": tracking_on, "available": true, "requires_reboot": false},
+        "flick": {"enabled": flick_on, "available": true, "requires_reboot": false},
+        "mouse_queue": {"enabled": queue_on, "available": true, "requires_reboot": true},
+        "islc": {"enabled": islc_on, "available": true, "requires_reboot": true},
+        "flags": {"enabled": flags_on, "available": true, "requires_reboot": false},
+        "drag": {"enabled": false, "available": false, "requires_reboot": false},
+        "sensi": {"enabled": false, "available": false, "requires_reboot": true},
+        "timer": {"enabled": false, "available": false, "requires_reboot": true},
+        "sensi_xy": {"enabled": false, "available": false, "requires_reboot": false},
+        "accessibility": {"enabled": false, "available": false, "requires_reboot": false}
+    }))
+}
+
+#[tauri::command]
+pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<BackupEntry, String> {
+    if !confirmed { return Err("Confirme a alteração antes de continuar.".to_string()); }
+    validate_operation("mouse_profile_toggle")?;
+    match name.as_str() {
+        "mouse_precision" => {
+            let mouse = query_registry_values(MOUSE_KEY, &["MouseSensitivity"])?;
+            let sensitivity = registry_u32(&mouse, "MouseSensitivity", 10).clamp(1, 20) as i32;
+            set_mouse_settings(sensitivity, false, true)
+        }
+        "tracking" => apply_registry_batch(
+            if enabled { "Mouse Fix: Tracking ativado" } else { "Mouse Fix: Tracking desativado" },
+            &[(r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+               &["Win32PrioritySeparation"],
+               vec![("Win32PrioritySeparation", "REG_DWORD", if enabled { "0x26".to_string() } else { "0x02".to_string() })])],
+        ),
+        "flick" => apply_registry_batch(
+            if enabled { "Mouse Fix: Flick ativado" } else { "Mouse Fix: Flick desativado" },
+            &[
+                (MOUSE_KEY, &["MouseHoverTime"], vec![("MouseHoverTime", "REG_SZ", if enabled { "8".to_string() } else { "400".to_string() })]),
+                (r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\USB",
+                 &["DisableSelectiveSuspend"],
+                 vec![("DisableSelectiveSuspend", "REG_DWORD", if enabled { "1".to_string() } else { "0".to_string() })]),
+            ],
+        ),
+        "mouse_queue" => apply_registry_batch(
+            if enabled { "Mouse Fix: fila do mouse reduzida" } else { "Mouse Fix: fila do mouse restaurada" },
+            &[(r"HKLM\\SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters",
+               &["MouseDataQueueSize"],
+               vec![("MouseDataQueueSize", "REG_DWORD", if enabled { "20".to_string() } else { "100".to_string() })])],
+        ),
+        "islc" => apply_registry_batch(
+            if enabled { "Mouse Fix: Islc ativado" } else { "Mouse Fix: Islc desativado" },
+            &[(r"HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+               &["DisablePagingExecutive"],
+               vec![("DisablePagingExecutive", "REG_DWORD", if enabled { "1".to_string() } else { "0".to_string() })])],
+        ),
+        "flags" => apply_registry_batch(
+            if enabled { "Mouse Fix: Flags de jogos ativadas" } else { "Mouse Fix: Flags de jogos restauradas" },
+            &[(r"HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+               &["GPU Priority", "Priority", "Scheduling Category", "SFIO Priority"],
+               vec![
+                   ("GPU Priority", "REG_DWORD", "8".to_string()),
+                   ("Priority", "REG_DWORD", if enabled { "6".to_string() } else { "2".to_string() }),
+                   ("Scheduling Category", "REG_SZ", if enabled { "High".to_string() } else { "Medium".to_string() }),
+                   ("SFIO Priority", "REG_SZ", if enabled { "High".to_string() } else { "Normal".to_string() }),
+               ])],
+        ),
+        _ => Err("Este ajuste ainda não está disponível nesta versão.".to_string()),
+    }
+}
+
 #[tauri::command]
 pub fn set_mouse_settings(sensitivity: i32, enhance_precision: bool,
                           confirmed: bool) -> Result<BackupEntry, String> {
@@ -328,6 +480,12 @@ pub fn restore_backup(backup_id: String) -> Result<BackupEntry, String> {
         }
         #[cfg(not(target_os = "windows"))]
         return Err("Restauração de plano disponível apenas no Windows.".to_string());
+    } else if target.target_key == "registry_batch" {
+        let snapshots = target.previous_value.as_object()
+            .ok_or_else(|| "Backup composto inválido.".to_string())?;
+        for (key, snapshot) in snapshots {
+            restore_registry_snapshot(key, snapshot)?;
+        }
     } else if let Some(key) = target.target_key.strip_prefix("registry:") {
         restore_registry_snapshot(key, &target.previous_value)?;
     } else {
