@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import packageInfo from '../../package.json';
 import { openSystemToolNative } from '../services/tauriBridge';
 
 export default function SettingsPage() {
@@ -17,8 +18,9 @@ export default function SettingsPage() {
       <h2 style={{ marginTop: 0 }}>Configurações</h2>
       <div className="card" style={{ marginBottom: 16 }}>
         <h3 style={{ marginTop: 0 }}>J4N Fix — Commercial Edition</h3>
-        <p><strong>Versão:</strong> 1.2.0</p>
+        <p><strong>Versão:</strong> {packageInfo.version}</p>
         <p><strong>Plataforma:</strong> Windows 10/11 • Aplicativo nativo Tauri</p>
+        <p><strong>Inicialização:</strong> requer permissão de administrador</p>
         <p><strong>Logs:</strong> ProgramData\\J4NFixCommercial\\j4nfix.log</p>
         <p style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
           Os logs locais ajudam a identificar falhas. Eles não incluem sua chave de licença nem a chave da API Gemini.
