@@ -1,14 +1,14 @@
-# J4N Fix — Commercial Edition (v1.1.0)
+# J4N Fix — Commercial Edition (v1.2.1 · preparação da próxima versão)
 
 Aplicativo desktop para Windows 10/11 construído com React, Vite, Tauri (Rust) e Supabase.
 
 ## Recursos implementados
 
 - Telemetria nativa de CPU, RAM, sistema e armazenamento.
-- Plano de energia do Windows, ajustes de mouse, teclado e Modo de Jogo.
+- Plano de energia do Windows, preferências globais do ponteiro, repetição do teclado e Modo de Jogo. Esses ajustes não alteram DPI, polling rate ou firmware dos periféricos.
 - Backups reais para alterações reversíveis; limpeza de temporários registrada separadamente como operação não reversível.
 - Personalização local do tema e cor de destaque.
-- Visualizador 3D de mouse redimensionável e interativo.
+- Visualizador 3D de referências Sketchfab com licença CC BY e atribuição visível no aplicativo. O Attack Shark X3 usa prévia genérica até existir CAD com licença comercial verificável.
 - Validação de licença e vínculo de dispositivo no backend.
 - Emissão de licença e renovação Kiwify com fila de e-mail criptografada.
 - Assistente técnico Gemini protegido por licença/dispositivo e limitado a 30 mensagens por hora por licença.
@@ -75,5 +75,10 @@ Crie a chave em https://aistudio.google.com/apikey e grave-a somente nos secrets
 
 - Temperatura de CPU/GPU depende de sensores/driver compatíveis; o aplicativo informa quando o sensor não está disponível.
 - O consumo/ganho de FPS não é garantido: depende do jogo, driver, sistema e hardware.
-- A entrega de e-mail depende do domínio verificado no Resend e das credenciais acima.
-- Os instaladores do GitHub Actions não têm assinatura digital de editor configurada.
+- As opções de mouse e teclado atualmente alteram preferências do Windows; não configuram DPI, polling rate, Rapid Trigger, ponto de atuação ou firmware dos periféricos.
+- O perfil Attack Shark X3 mostra uma prévia 3D genérica. Ainda não foi localizado um CAD oficial/licenciado para uso comercial. O modelo Logitech na biblioteca é apenas uma referência Sketchfab sob CC BY, com atribuição.
+- O assistente Gemini depende de `GEMINI_API_KEY` e de um modelo válido configurados nos secrets do Supabase.
+- A entrega automática da licença depende de `KIWIFY_WEBHOOK_TOKEN`, `RESEND_API_KEY`, `LICENSE_DELIVERY_FROM` em domínio verificado e `LICENSE_ENCRYPTION_KEY`.
+- A integração Kiwify está cadastrada, mas deve receber um evento de teste aprovado e ter a entrega do e-mail confirmada antes da primeira venda real.
+- O atualizador depende de um release público com tag `v*`; validação em branch não publica update para clientes.
+- Os instaladores do GitHub Actions ainda não têm assinatura digital de editor configurada; o Windows pode exibir avisos de reputação/SmartScreen.
