@@ -1,34 +1,26 @@
-import React, { useState } from 'react';
+import React from 'react';
 import Mouse3DViewer from '../components/Mouse3DViewer';
 
 export default function MouseModelsPage() {
-  const [model, setModel] = useState('attack_shark_x3');
-  const [autoRotate, setAutoRotate] = useState(true);
-
   return (
     <div className="device-page">
       <header className="device-page-heading">
         <div>
           <div className="device-eyebrow">BIBLIOTECA DE DISPOSITIVOS</div>
-          <h2>Modelos 3D</h2>
-          <p>Visualizadores 3D incorporados do Sketchfab. Arraste para girar e use os controles do próprio viewer para aproximar.</p>
+          <h2>Modelo 3D interativo</h2>
+          <p>Visualize a montagem, gire o mouse livremente e separe os principais componentes.</p>
         </div>
       </header>
       <section className="device-glass-card">
         <div className="device-model-toolbar">
-          <label className="device-field-label" htmlFor="mouse-preview-model">Modelo 3D</label>
-          <select id="mouse-preview-model" className="input-dark device-model-select" value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="attack_shark_x3">Attack Shark X3 (prévia genérica; sem CAD oficial)</option>
-            <option value="logitech_g_pro_x_superlight">Logitech G PRO X SUPERLIGHT (modelo 3D CC BY)</option>
-          </select>
-          <button className="btn-secondary" onClick={() => setAutoRotate((value) => !value)}>
-            Rotação: {autoRotate ? 'Ligada' : 'Pausada'}
-          </button>
+          <span className="device-field-label">MODELO J4N • MOUSE ERGONÔMICO DE REFERÊNCIA</span>
+          <span className="device-subtle-tag">VISUALIZAÇÃO LOCAL • SEM IFRAME</span>
         </div>
-        <Mouse3DViewer profile={model} autoRotate={autoRotate} />
+        <Mouse3DViewer height={440} />
         <p className="device-disclaimer">
-          A biblioteca usa modelos incorporados do Sketchfab sob licença Creative Commons Attribution (CC BY), com crédito ao autor e link da fonte visíveis no aplicativo.
-          O Attack Shark X3 usa uma prévia genérica porque não foi localizado um CAD oficial com licença comercial verificável. O Logitech é um modelo de referência CC BY, não um modelo do Attack Shark. A disponibilidade do visualizador depende de conexão com a internet.
+          Este é um modelo tridimensional original gerado no próprio J4N Fix para demonstrar a montagem interna.
+          É uma referência visual genérica, não um arquivo CAD oficial nem uma reprodução dimensional de um mouse de marca.
+          O visualizador funciona localmente e não depende do Sketchfab ou de conexão com a internet.
         </p>
       </section>
     </div>
