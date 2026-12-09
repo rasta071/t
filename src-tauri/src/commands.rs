@@ -434,15 +434,52 @@ pub fn get_mouse_tweaks() -> Result<Value, String> {
     }))
 }
 
+fn restore_latest_mouse_backup(prefix: &str) -> Result<BackupEntry, String> {
+    let entry = backup::load_backups()?.into_iter().find(|item| {
+        item.setting_name.starts_with(prefix)
+            && (item.status == "applied" || item.status == "recovery_required")
+    }).ok_or_else(|| format!(
+        "Não encontrei um backup original ativo para {}. Nenhum valor foi alterado.",
+        prefix
+    ))?;
+    restore_backup(entry.id)
+}
+
 #[tauri::command]
 pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<BackupEntry, String> {
     if !confirmed { return Err("Confirme a alteração antes de continuar.".to_string()); }
     validate_operation("mouse_profile_toggle")?;
+
+    // Desligar um perfil deve restaurar o snapshot real do usuário, não impor
+    // valores genéricos que podem sobrescrever preferências anteriores.
+    if !enabled {
+        let prefix = match name.as_str() {
+            "mouse_precision" => "Mouse Fix: Mouse Precision",
+            "tracking" => "Mouse Fix: Tracking",
+            "flick" => "Mouse Fix: Flick",
+            "mouse_queue" => "Mouse Fix: fila do mouse",
+            "islc" => "Mouse Fix: Islc",
+            "flags" => "Mouse Fix: Flags",
+            _ => return Err("Este ajuste ainda não está disponível nesta versão.".to_string()),
+        };
+        return restore_latest_mouse_backup(prefix);
+    }
+
     match name.as_str() {
         "mouse_precision" => {
             let mouse = query_registry_values(MOUSE_KEY, &["MouseSensitivity"])?;
-            let sensitivity = registry_u32(&mouse, "MouseSensitivity", 10).clamp(1, 20) as i32;
-            set_mouse_settings(sensitivity, !enabled, true)
+            let sensitivity = registry_u32(&mouse, "MouseSensitivity", 10).clamp(1, 20).to_string();
+            apply_registry_change(
+                "Mouse Fix: Mouse Precision ativado",
+                MOUSE_KEY,
+                &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2"],
+                &[
+                    ("MouseSensitivity", "REG_SZ", sensitivity),
+                    ("MouseSpeed", "REG_SZ", "0".to_string()),
+                    ("MouseThreshold1", "REG_SZ", "0".to_string()),
+                    ("MouseThreshold2", "REG_SZ", "0".to_string()),
+                ],
+            )
         }
         "tracking" => apply_registry_batch(
             if enabled { "Mouse Fix: Tracking ativado" } else { "Mouse Fix: Tracking desativado" },
