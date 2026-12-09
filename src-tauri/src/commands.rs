@@ -34,8 +34,8 @@ fn get_clicklock_state() -> Result<(bool, u32), String> {
 fn set_clicklock_state(enabled: bool, time_ms: u32) -> Result<(), String> {
     let mut delay = time_ms.clamp(200, 2200);
     let mut flag: i32 = if enabled { 1 } else { 0 };
-    let ok_time = unsafe { SystemParametersInfoW(0x2009, 0, (&mut delay as *mut u32).cast(), 2) };
-    let ok_enabled = unsafe { SystemParametersInfoW(0x101F, 0, (&mut flag as *mut i32).cast(), 2) };
+    let ok_time = unsafe { SystemParametersInfoW(0x2009, 0, (&mut delay as *mut u32).cast(), 3) };
+    let ok_enabled = unsafe { SystemParametersInfoW(0x101F, 0, (&mut flag as *mut i32).cast(), 3) };
     if ok_time == 0 || ok_enabled == 0 {
         return Err("O Windows recusou a alteração do ClickLock.".to_string());
     }
