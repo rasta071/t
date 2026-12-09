@@ -91,6 +91,19 @@ pub fn mark_restored(backup_id: &str) -> Result<BackupEntry, String> {
     Err(format!("Backup não encontrado: {}", backup_id))
 }
 
+pub fn mark_recovery_required(backup_id: &str) -> Result<BackupEntry, String> {
+    let mut list = load_backups()?;
+    for item in list.iter_mut() {
+        if item.id == backup_id {
+            item.status = "recovery_required".to_string();
+            let updated = item.clone();
+            save_backups(&list)?;
+            return Ok(updated);
+        }
+    }
+    Err(format!("Backup não encontrado: {}", backup_id))
+}
+
 pub fn delete_backup(backup_id: &str) -> Result<(), String> {
     let mut list = load_backups()?;
     let initial_len = list.len();
