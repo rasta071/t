@@ -138,7 +138,19 @@ Deno.serve(
         console.error("Gemini API error:", geminiResponse.status, result?.error?.message || "unknown");
         return reply({ error: "O serviço Gemini não conseguiu responder. Confira a chave e o modelo configurado." }, 502);
       }
-      const answer = typeof result.output_text === "string" ? result.output_text.trim() : "";
+      const answer = typeof result.output_text === "string"
+        ? result.output_text.trim()
+        : Array.isArray(result.steps)
+          ? result.steps
+              .filter((step: Record<string, unknown>) => step?.type === "model_output")
+              .flatMap((step: Record<string, unknown>) =>
+                Array.isArray(step.content) ? step.content : []
+              )
+              .filter((part: Record<string, unknown>) => part?.type === "text" && typeof part.text === "string")
+              .map((part: Record<string, unknown>) => String(part.text).trim())
+              .filter(Boolean)
+              .join("\n\n")
+          : "";
       if (!answer) return reply({ error: "O Gemini retornou uma resposta vazia." }, 502);
       return reply({ answer, model });
     } catch (error) {
