@@ -139,6 +139,12 @@ async function sendLicenseEmail(email: string, name: string, licenseKey: string)
   }
 }
 
+const BUILTIN_PRODUCT_PLAN_MAP: Record<string, { plan: string }> = {
+  "1abf41e0-f2aa-11f1-8c71-17fda781d607": { plan: "basic" },
+  "93dbbe50-f2aa-11f1-8076-1d05e7239667": { plan: "plus" },
+  "ce79d8d0-f2aa-11f1-97a8-4169419284bf": { plan: "ultimate" },
+};
+
 function readPlanConfig(productId: string) {
   const rawMap = Deno.env.get("KIWIFY_PRODUCT_PLAN_MAP") || "{}";
   let mapping: Record<string, unknown>;
@@ -148,7 +154,8 @@ function readPlanConfig(productId: string) {
     throw new Error("KIWIFY_PRODUCT_PLAN_MAP precisa ser um JSON válido.");
   }
 
-  const mapped = mapping[productId];
+  // Store-owned product IDs are pre-mapped; an explicit secret mapping takes precedence.
+  const mapped = mapping[productId] ?? BUILTIN_PRODUCT_PLAN_MAP[productId];
   const fallback = Deno.env.get("KIWIFY_DEFAULT_PLAN");
   const plan = typeof mapped === "string"
     ? mapped
@@ -162,7 +169,7 @@ function readPlanConfig(productId: string) {
     : (Number.isInteger(defaultDevices) && defaultDevices > 0 && defaultDevices <= 10 ? defaultDevices : 1);
 
   if (plan !== "basic" && plan !== "plus" && plan !== "ultimate") {
-    throw new Error("Produto Kiwify sem plano mapeado. Configure KIWIFY_PRODUCT_PLAN_MAP.");
+    throw new Error("Produto Kiwify sem plano reconhecido. Confira o ID do produto e a configuração.");
   }
   return { plan, maxDevices };
 }
