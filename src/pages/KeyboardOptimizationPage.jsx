@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, SlidersHorizontal, ShieldCheck, RotateCcw } from 'lucide-react';
+import { Keyboard, SlidersHorizontal, ShieldCheck, RotateCcw, Check } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import KeyboardSwitchViewer from '../components/KeyboardSwitchViewer';
 import { getOptimizationSettingsNative, setKeyboardSettingsNative } from '../services/tauriBridge';
 
 const KEYBOARD_MODELS = [
-  { id: 'aula-hero-68-he', name: 'AULA Hero 68 HE', detail: 'Teclado compacto • prévia de switch magnético ilustrativa', magnetic: true },
-  { id: 'mechanical-standard', name: 'Teclado mecânico padrão', detail: 'Switch mecânico • prévia ilustrativa', magnetic: false },
+  { id: 'aula-hero-68-he', name: 'AULA Hero 68 HE', detail: 'Teclado magnético compacto • prévia de switch ilustrativa', badge: 'AULA • HALL EFFECT', magnetic: true },
+  { id: 'mechanical-standard', name: 'Teclado mecânico padrão', detail: 'Perfil universal para outros modelos', badge: 'UNIVERSAL', magnetic: false },
 ];
 
 export default function KeyboardOptimizationPage({ onActionComplete }) {
@@ -50,28 +50,40 @@ export default function KeyboardOptimizationPage({ onActionComplete }) {
         <div>
           <div className="device-eyebrow">02 • TECLADO</div>
           <h2>Resposta imediata em cada tecla.</h2>
-          <p>Escolha seu teclado e ajuste a repetição de teclas do Windows.</p>
+          <p>Escolha o modelo para visualizar o switch correspondente e ajustar a repetição no Windows.</p>
         </div>
         <span className="device-status-pill"><ShieldCheck size={14} /> AJUSTES REVERSÍVEIS</span>
       </header>
 
+      <section className="device-glass-card">
+        <div className="device-card-topline">
+          <div className="device-card-label"><Keyboard size={15} /> SELECIONE SEU TECLADO</div>
+          <span className="device-subtle-tag">BIBLIOTECA DE DISPOSITIVOS</span>
+        </div>
+        <div className="device-model-choice-grid">
+          {KEYBOARD_MODELS.map((item) => (
+            <button key={item.id} type="button" className={`device-model-choice ${model === item.id ? 'is-selected' : ''}`}
+              onClick={() => setModel(item.id)} disabled={busy} aria-pressed={model === item.id}>
+              <span className="device-choice-icon"><Keyboard size={22} /></span>
+              <span className="device-choice-copy"><small>{item.badge}</small><strong>{item.name}</strong><span>{item.detail}</span></span>
+              {model === item.id && <Check className="device-choice-check" size={17} />}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <div className="device-hero-grid">
         <section className="device-glass-card device-model-card">
           <div className="device-card-topline">
-            <div className="device-card-label"><Keyboard size={15} /> MODELO DO TECLADO</div>
+            <div className="device-card-label"><Keyboard size={15} /> MODELO SELECIONADO</div>
             <span className="device-subtle-tag">SWITCH 3D</span>
           </div>
-          <label className="device-field-label" htmlFor="keyboard-model-select">Seu dispositivo</label>
-          <select id="keyboard-model-select" className="input-dark device-model-select" value={model}
-            onChange={(event) => setModel(event.target.value)} disabled={busy}>
-            {KEYBOARD_MODELS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
           <KeyboardSwitchViewer magnetic={selected.magnetic} />
           <div className="device-model-caption">
             <strong>{selected.name}</strong>
             <span>{selected.detail}</span>
           </div>
-          <p className="device-disclaimer">O modelo 3D é uma prévia ilustrativa. Recursos HE/Rapid Trigger e firmware dependem do software e do suporte do fabricante.</p>
+          <p className="device-disclaimer">O modelo 3D é uma prévia ilustrativa. Rapid Trigger, ponto de atuação e firmware dependem do suporte do fabricante; estes controles alteram somente as opções do Windows.</p>
         </section>
 
         <section className="device-glass-card device-controls-card">
