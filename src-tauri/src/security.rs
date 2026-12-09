@@ -12,6 +12,7 @@ pub fn allowed_operations() -> HashSet<&'static str> {
         "game_mode_disable",
         "mouse_speed_set",
         "mouse_enhance_precision_toggle",
+        "mouse_profile_toggle",
         "keyboard_repeat_rate_set",
         "keyboard_repeat_delay_set",
         "clean_temp_files",
