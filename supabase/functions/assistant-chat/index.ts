@@ -136,7 +136,7 @@ Deno.serve(
         "Usuário: " + message,
       ].filter(Boolean).join("\n\n");
 
-      const model = Deno.env.get("GEMINI_MODEL") || "gemini-4-hydrogen";
+      const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.8-flash";
       const geminiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
