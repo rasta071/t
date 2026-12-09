@@ -25,8 +25,16 @@ fn query_registry_values(key: &str, names: &[&str]) -> Result<Value, String> {
         .output()
         .map_err(|e| format!("Não foi possível consultar o Registro do Windows: {}", e))?;
     if !output.status.success() {
-        return Err(format!("Falha ao consultar configurações do Windows: {}",
-            String::from_utf8_lossy(&output.stderr).trim()));
+        let message = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let normalized = message.to_lowercase();
+        if normalized.contains("unable to find")
+            || normalized.contains("cannot find")
+            || normalized.contains("localizar")
+            || normalized.contains("não foi possível encontrar")
+        {
+            return Ok(Value::Object(values));
+        }
+        return Err(format!("Falha ao consultar configurações do Windows: {}", message));
     }
 
     let mut values = Map::new();
