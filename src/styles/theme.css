@@ -317,6 +317,11 @@ button, input, select, textarea { font: inherit; }
 .precision-option:hover:not(:disabled), .precision-option.is-selected { color:#fafafa; }
 .precision-option:disabled { cursor:default; opacity:.85; }
 .precision-option-name { font-size:9px; font-weight:750; letter-spacing:.15em; white-space:nowrap; }
+.precision-option-label {
+  padding:0; border:0; background:transparent; color:inherit; cursor:pointer;
+  text-align:inherit; font:inherit; font-size:9px; font-weight:750; letter-spacing:.15em;
+}
+.precision-option-label:disabled { cursor:default; opacity:.85; }
 .precision-option.is-unavailable .precision-option-name { color:#71717a; }
 .precision-toggle {
   width:25px; height:25px; flex:0 0 25px; display:grid; place-items:center;
