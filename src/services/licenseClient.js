@@ -24,7 +24,7 @@ export function setRememberedKey(key, remember) {
 
 export function maskRememberedKey(key) {
   const normalized = typeof key === 'string' ? key.trim().toUpperCase() : '';
-  const match = normalized.match(/^(J4NF-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4})-([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4})-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/);
+  const match = normalized.match(/^(J4NF)-([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4})-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/);
   if (!match) return 'J4NF-****-****-****-****';
   return match[1] + '-' + match[2] + '-****-****-****';
 }
