@@ -8,13 +8,13 @@ const TWEAKS_LEFT = [
   { id: 'mouse_precision', label: 'MOUSE PRECISION', description: 'Remove a aceleração do ponteiro do Windows para movimentos mais previsíveis.', tech: 'MouseSpeed / MouseThreshold1 / MouseThreshold2' },
   { id: 'tracking', label: 'TRACKING', description: 'Ajusta a prioridade de processamento usada pelo agendador do Windows.', tech: 'Win32PrioritySeparation = 0x26' },
   { id: 'sensi', label: 'SENSI', description: 'Curva MarkC 1:1 no Registro. Esta ação exige tratamento binário e restauração dedicada.', tech: 'Curva SmoothMouseX/YCurve', unavailable: true, reboot: true },
-  { id: 'flick', label: 'FLICK', description: 'Reduz o tempo de hover do mouse e desativa a suspensão seletiva USB.', tech: 'MouseHoverTime + DisableSelectiveSuspend' },
+  { id: 'flick', label: 'FLICK', description: 'Altera o tempo de hover do Windows e desativa a suspensão seletiva USB global. Isso não mede nem altera a trajetória do movimento e pode elevar o consumo em repouso.', tech: 'MouseHoverTime + DisableSelectiveSuspend' },
   { id: 'drag', label: 'DRAG', description: 'A ação exata do controle Drag da versão V4 não aparece no código público consultado. Não vou atribuir um ajuste diferente a este nome.', tech: 'Aguardando a referência V4 para implementar corretamente', unavailable: true },
   { id: 'timer', label: '0.5MS', description: 'Alterações de BCD e temporização de kernel exigem backup de inicialização e teste de recuperação.', tech: 'BCD / GlobalTimerResolutionRequests', unavailable: true, reboot: true },
 ];
 const TWEAKS_RIGHT = [
-  { id: 'mouse_queue', label: 'REGISTROS MOUSE', description: 'Reduz o tamanho da fila de dados do driver do mouse. Requer reinicialização.', tech: 'MouseDataQueueSize = 20', reboot: true },
-  { id: 'islc', label: 'ISLC', description: 'Ajusta a paginação de drivers na memória do sistema. Requer reinicialização.', tech: 'DisablePagingExecutive = 1', reboot: true },
+  { id: 'mouse_queue', label: 'QUEUE', description: 'Reduz a fila máxima de eventos do driver para 20 entradas. É experimental: em certas condições pode aumentar o risco de descarte de eventos. Requer reinicialização.', tech: 'MouseDataQueueSize = 20', reboot: true },
+  { id: 'islc', label: 'PAGING', description: 'Mantém código do kernel e drivers residentes na RAM. Isso consome mais memória não paginável; em computadores com pouca RAM, não ative. Requer reinicialização.', tech: 'DisablePagingExecutive = 1', reboot: true },
   { id: 'sensi_xy', label: 'SENSI X/Y', description: 'Uniformiza os eixos X/Y e exige preservar/restaurar os valores atuais de velocidade.', tech: 'SystemParametersInfo / SPI_SETMOUSE', unavailable: true },
   { id: 'flags', label: 'FLAGS', description: 'Aplica prioridades de GPU e agendamento para a tarefa Games do MMCSS.', tech: 'GPU Priority / Priority / Scheduling Category' },
   { id: 'accessibility', label: 'ACCESSIBILITY', description: 'Desativa atalhos StickyKeys, ToggleKeys e FilterKeys preservando as preferências do usuário.', tech: 'SystemParametersInfo / Accessibility flags', unavailable: true },
@@ -104,14 +104,17 @@ export default function MouseOptimizationPage({ onActionComplete }) {
       {items.map(item => {
         const state = states[item.id] || INITIAL[item.id];
         return (
-          <button key={item.id} type="button"
+          <div key={item.id}
             className={`precision-option ${selected === item.id ? 'is-selected' : ''} ${item.unavailable ? 'is-unavailable' : ''}`}
-            onClick={() => item.unavailable ? setSelected(item.id) : requestToggle(item)}
-            disabled={busy || loading}
           >
-            <span className="precision-option-name">{item.label}</span>
-            <Toggle enabled={Boolean(state?.enabled)} unavailable={item.unavailable} busy={busy} label={item.label} />
-          </button>
+            <button type="button" className="precision-option-name precision-option-label"
+              onClick={() => item.unavailable ? setSelected(item.id) : requestToggle(item)}
+              disabled={busy || loading}>
+              {item.label}
+            </button>
+            <Toggle enabled={Boolean(state?.enabled)} unavailable={item.unavailable} busy={busy || loading}
+              onClick={() => requestToggle(item)} label={item.label} />
+          </div>
         );
       })}
     </div>
@@ -157,7 +160,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
 
       {message && <div className="device-feedback" role="status">{message}</div>}
       {loading && <div className="device-feedback">Lendo os ajustes do Windows...</div>}
-      <div className="precision-footnote"><CircleHelp size={13} /> Os controles indisponíveis ficam bloqueados, sem alterar o Windows, até a implementação completa.</div>
+      <div className="precision-footnote"><CircleHelp size={13} /> Os controles bloqueados não alteram o Windows. Ajustes experimentais não garantem menor latência ou mais FPS; leia o efeito e o risco de cada um antes de ativar.</div>
 
       <ConfirmModal open={Boolean(pending)}
         title={pending?.item.id === 'reset_all'
