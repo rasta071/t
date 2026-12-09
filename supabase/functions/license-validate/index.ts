@@ -1,5 +1,5 @@
-import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { withSupabase } from "npm:@supabase/server@1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -7,45 +7,117 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
+function json(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
 
-  if (req.method !== "POST") {
-    return Response.json({ valid: false, status: "method_not_allowed", message: "Método não permitido." }, { status: 405, headers: corsHeaders });
-  }
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value.trim()));
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
 
-  try {
-    const { license_key, device_hash } = await req.json();
+Deno.serve(
+  withSupabase({ auth: ["publishable", "secret"] }, async (req, ctx) => {
+    if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+    if (req.method !== "POST") return json({ valid: false, message: "Método não permitido." }, 405);
 
-    if (typeof license_key !== "string" || typeof device_hash !== "string" || !license_key.trim() || !device_hash.trim()) {
-      return Response.json({ valid: false, status: "invalid_request", message: "Informe a chave e a identificação deste computador." }, { status: 400, headers: corsHeaders });
+    try {
+      const rawBody = await req.text();
+      if (rawBody.length > 4000) return json({ valid: false, message: "Solicitação muito grande." }, 413);
+      const body = JSON.parse(rawBody);
+      const licenseKey = body?.license_key;
+      const deviceHash = body?.device_hash;
+
+      if (typeof licenseKey !== "string" || licenseKey.trim().length < 20 || licenseKey.length > 200) {
+        return json({ valid: false, message: "Licença inválida." }, 400);
+      }
+      if (typeof deviceHash !== "string" || deviceHash.trim().length < 16 || deviceHash.length > 256) {
+        return json({ valid: false, message: "Identificação do dispositivo inválida." }, 400);
+      }
+
+      const now = Date.now();
+      // License keys are canonicalized to uppercase; device fingerprints are
+      // hashed exactly as emitted by the native Tauri backend to preserve bindings.
+      const keyHash = await sha256(licenseKey.toUpperCase());
+      const fingerprintHash = await sha256(deviceHash);
+
+      const { data: license, error: licenseError } = await ctx.supabaseAdmin
+        .from("licenses")
+        .select("id, plan, status, expires_at, max_devices, subscription_id")
+        .eq("key_hash", keyHash)
+        .maybeSingle();
+
+      if (licenseError) {
+        console.error("License lookup failed:", licenseError.message);
+        return json({ valid: false, message: "Erro interno ao validar a licença." }, 500);
+      }
+      if (!license || license.status !== "active") return json({ valid: false });
+      if (license.expires_at && new Date(license.expires_at).getTime() <= now) {
+        return json({ valid: false, message: "Licença expirada." });
+      }
+      if (!license.subscription_id) return json({ valid: false });
+
+      const { data: subscription, error: subscriptionError } = await ctx.supabaseAdmin
+        .from("subscriptions")
+        .select("status, current_period_end, cancel_at_period_end")
+        .eq("id", license.subscription_id)
+        .maybeSingle();
+
+      if (subscriptionError) {
+        console.error("Subscription lookup failed:", subscriptionError.message);
+        return json({ valid: false, message: "Erro interno ao validar a assinatura." }, 500);
+      }
+      if (!subscription) return json({ valid: false });
+
+      const periodEnd = subscription.current_period_end
+        ? new Date(subscription.current_period_end).getTime() : null;
+      const subscriptionActive = subscription.status === "active" ||
+        (subscription.status === "canceled" && subscription.cancel_at_period_end === true &&
+         periodEnd !== null && periodEnd > now);
+      if (!subscriptionActive || (periodEnd !== null && periodEnd <= now)) {
+        return json({ valid: false, message: "Assinatura inativa." });
+      }
+
+      const deviceLimit = license.max_devices ?? 1;
+      const { data: claim, error: claimError } = await ctx.supabaseAdmin.rpc(
+        "claim_license_device",
+        {
+          p_license_id: license.id,
+          p_fingerprint_hash: fingerprintHash,
+          p_device_name: null,
+          p_max_devices: deviceLimit,
+        },
+      );
+
+      if (claimError) {
+        console.error("Device claim failed:", claimError.message);
+        return json({ valid: false, message: "Não foi possível validar este computador." }, 500);
+      }
+      if (claim?.allowed !== true) {
+        return json({
+          valid: false,
+          message: "Limite de computadores atingido.",
+          max_devices: claim?.device_limit ?? deviceLimit,
+          active_devices: claim?.active_devices ?? 0,
+        }, 409);
+      }
+
+      return json({
+        valid: true,
+        already_activated: claim.already_activated === true,
+        plan: license.plan,
+        expires_at: license.expires_at,
+        max_devices: claim.device_limit ?? deviceLimit,
+        active_devices: claim.active_devices ?? 1,
+      });
+    } catch (error) {
+      console.error("License validation failed:", error instanceof Error ? error.message : "unknown");
+      return json({ valid: false, message: "Erro interno ao validar a licença." }, 500);
     }
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!supabaseUrl || !serviceRoleKey) {
-      return Response.json({ valid: false, status: "server_error", message: "Servidor de licenças não configurado." }, { status: 500, headers: corsHeaders });
-    }
-
-    const supabase = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
-    const { data, error } = await supabase.rpc("claim_license_device", {
-      p_license_key: license_key.trim().toUpperCase(),
-      p_device_hash: device_hash.trim(),
-    });
-
-    if (error) {
-      console.error("Falha na validação de licença:", error.message);
-      return Response.json({ valid: false, status: "server_error", message: "Não foi possível validar a licença no servidor." }, { status: 500, headers: corsHeaders });
-    }
-
-    return Response.json(data, { status: data?.valid ? 200 : 403, headers: corsHeaders });
-  } catch (error) {
-    console.error("Erro inesperado na validação:", error);
-    return Response.json({ valid: false, status: "server_error", message: "Erro inesperado ao validar a licença." }, { status: 500, headers: corsHeaders });
-  }
-});
+  }),
+);
