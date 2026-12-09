@@ -15,6 +15,7 @@ import SettingsPage from './pages/SettingsPage';
 import GeminiAssistantPage from './pages/GeminiAssistantPage';
 import ProfilePage from './pages/ProfilePage';
 import UpdatesPage from './pages/UpdatesPage';
+import PvpPage from './pages/PvpPage';
 import { validateLicenseRemote } from './services/licenseClient';
 
 export default function App() {
@@ -89,6 +90,7 @@ export default function App() {
         {page === 'mouse' && <MouseOptimizationPage onActionComplete={refreshBackups} />}
         {page === 'keyboard' && <KeyboardOptimizationPage onActionComplete={refreshBackups} />}
         {page === 'gaming' && <GamingPage onActionComplete={refreshBackups} />}
+        {page === 'pvp' && <PvpPage onActionComplete={refreshBackups} />}
         {page === 'system' && <SystemToolsPage />}
         {page === 'customization' && <CustomizationPage />}
         {page === 'models3d' && <MouseModelsPage />}
