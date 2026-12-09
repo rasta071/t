@@ -516,6 +516,15 @@ pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<B
     if !confirmed { return Err("Confirme a alteração antes de continuar.".to_string()); }
     validate_operation("mouse_profile_toggle")?;
 
+    if name == "timer" {
+        set_timer_1ms(enabled)?;
+        return backup::create_audit_entry(
+            if enabled { "Mouse Fix: Timer 1 ms ativado" } else { "Mouse Fix: Timer 1 ms liberado" },
+            "winmm:timer_resolution",
+            json!({"enabled": enabled, "resolution_ms": 1}),
+        );
+    }
+
     // Desligar um perfil deve restaurar o snapshot real do usuário, não impor
     // valores genéricos que podem sobrescrever preferências anteriores.
     if !enabled {
@@ -526,6 +535,10 @@ pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<B
             "mouse_queue" => "Mouse Fix: fila do mouse",
             "islc" => "Mouse Fix: Islc",
             "flags" => "Mouse Fix: Flags",
+            "drag" => "Mouse Fix: Drag ClickLock",
+            "sensi" => "Mouse Fix: Sensi 6/11",
+            "sensi_xy" => "Mouse Fix: Sensi XY linear",
+            "accessibility" => "Mouse Fix: Accessibility",
             _ => return Err("Este ajuste ainda não está disponível nesta versão.".to_string()),
         };
         return restore_latest_mouse_backup(prefix);
