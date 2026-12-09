@@ -37,7 +37,7 @@ export async function validateLicenseRemote(licenseKey) {
 
   try {
     const response = await fetch(
-      `${supabaseUrl}/functions/v1/license-validate2`,
+      `${supabaseUrl}/functions/v1/license-validate`,
       {
         method: 'POST',
         headers: {
