@@ -5,11 +5,15 @@ mod telemetry;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    security::write_log("INFO", "Inicializando J4N Fix — Commercial Edition v1.0.0");
+    security::write_log("INFO", "Inicializando J4N Fix — Commercial Edition v1.1.0");
 
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             commands::get_system_telemetry,
+            commands::get_optimization_settings,
+            commands::set_mouse_settings,
+            commands::set_keyboard_settings,
+            commands::set_game_mode,
             commands::list_backups,
             commands::set_power_plan,
             commands::clean_temp_files,
