@@ -13,7 +13,7 @@ export default function SubscriptionPage({ session }) {
       <p><strong>Status da assinatura:</strong> {session?.status || 'Ativa'}</p>
       <p><strong>Validade:</strong> {session?.expiresAt ? new Date(session.expiresAt).toLocaleString('pt-BR') : 'Não informada pelo servidor'}</p>
       <p><strong>Dispositivos vinculados:</strong> {session?.devicesUsed != null && session?.deviceLimit != null
-        ? \`\${session.devicesUsed} / \${session.deviceLimit}\` : 'Não informado pelo servidor'}</p>
+        ? `${session.devicesUsed} / ${session.deviceLimit}` : 'Não informado pelo servidor'}</p>
       {manageUrl ? (
         <a className="btn-primary" href={manageUrl} target="_blank" rel="noreferrer"
           style={{ display: 'inline-block', textDecoration: 'none', marginTop: 10 }}>
