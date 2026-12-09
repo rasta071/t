@@ -32,7 +32,7 @@ export default function Sidebar({ activePage, onSelect }) {
         </div>
       </div>
       {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
-        <button key={id} className={\`nav-btn \${activePage === id ? 'active' : ''}\`} onClick={() => onSelect(id)}>
+        <button key={id} className={`nav-btn ${activePage === id ? 'active' : ''}`} onClick={() => onSelect(id)}>
           <Icon size={16} /><span>{label}</span>
         </button>
       ))}
