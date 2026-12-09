@@ -501,9 +501,6 @@ pub fn get_mouse_tweaks() -> Result<Value, String> {
     let tracking = query_registry_values(
         r"HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl",
         &["Win32PrioritySeparation"])?;
-    let usb = query_registry_values(
-        r"HKLM\SYSTEM\CurrentControlSet\Services\USB",
-        &["DisableSelectiveSuspend"])?;
     let queue = query_registry_values(
         r"HKLM\SYSTEM\CurrentControlSet\Services\mouclass\Parameters",
         &["MouseDataQueueSize"])?;
@@ -520,7 +517,7 @@ pub fn get_mouse_tweaks() -> Result<Value, String> {
     let mouse_speed = mouse.get("MouseSpeed").and_then(|v| v.get("value")).and_then(Value::as_str).unwrap_or("1");
     let hover = mouse.get("MouseHoverTime").and_then(|v| v.get("value")).and_then(Value::as_str).unwrap_or("400");
     let tracking_on = registry_u32(&tracking, "Win32PrioritySeparation", 0) == 0x26;
-    let flick_on = hover == "8" && registry_u32(&usb, "DisableSelectiveSuspend", 0) == 1;
+    let flick_on = hover == "8";
     let queue_on = registry_u32(&queue, "MouseDataQueueSize", 100) == 20;
     let islc_on = registry_u32(&memory, "DisablePagingExecutive", 0) == 1;
     let flags_on = registry_u32(&games, "Priority", 0) == 6
@@ -560,6 +557,19 @@ fn restore_latest_mouse_backup(prefix: &str) -> Result<BackupEntry, String> {
 pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<BackupEntry, String> {
     if !confirmed { return Err("Confirme a alteração antes de continuar.".to_string()); }
     validate_operation("mouse_profile_toggle")?;
+
+    if enabled && ["mouse_precision", "sensi", "sensi_xy"].contains(&name.as_str()) {
+        let profiles = [
+            ("mouse_precision", "Mouse Fix: Mouse Precision"),
+            ("sensi", "Mouse Fix: Sensi 6/11"),
+            ("sensi_xy", "Mouse Fix: Sensi XY linear"),
+        ];
+        for (other_id, prefix) in profiles {
+            if other_id != name && has_active_mouse_backup(prefix) {
+                return Err("Este perfil altera valores do ponteiro já utilizados por outro ajuste. Desative primeiro o perfil ativo para evitar que uma restauração sobrescreva a outra.".to_string());
+            }
+        }
+    }
 
     if name == "timer" {
         set_timer_1ms(enabled)?;
@@ -611,14 +621,11 @@ pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<B
                &["Win32PrioritySeparation"],
                vec![("Win32PrioritySeparation", "REG_DWORD", if enabled { "0x26".to_string() } else { "0x02".to_string() })])],
         ),
-        "flick" => apply_registry_batch(
-            if enabled { "Mouse Fix: Flick ativado" } else { "Mouse Fix: Flick desativado" },
-            &[
-                (MOUSE_KEY, &["MouseHoverTime"], vec![("MouseHoverTime", "REG_SZ", if enabled { "8".to_string() } else { "400".to_string() })]),
-                (r"HKLM\SYSTEM\CurrentControlSet\Services\USB",
-                 &["DisableSelectiveSuspend"],
-                 vec![("DisableSelectiveSuspend", "REG_DWORD", if enabled { "1".to_string() } else { "0".to_string() })]),
-            ],
+        "flick" => apply_registry_change(
+            "Mouse Fix: Flick (hover)",
+            MOUSE_KEY,
+            &["MouseHoverTime"],
+            &[("MouseHoverTime", "REG_SZ", "8".to_string())],
         ),
         "mouse_queue" => apply_registry_batch(
             if enabled { "Mouse Fix: fila do mouse reduzida" } else { "Mouse Fix: fila do mouse restaurada" },
@@ -694,6 +701,11 @@ pub fn set_mouse_settings(sensitivity: i32, enhance_precision: bool,
     }
     validate_operation("mouse_speed_set")?;
     validate_operation("mouse_enhance_precision_toggle")?;
+    for prefix in ["Mouse Fix: Mouse Precision", "Mouse Fix: Sensi 6/11", "Mouse Fix: Sensi XY linear"] {
+        if has_active_mouse_backup(prefix) {
+            return Err("Desative os perfis de otimização do ponteiro antes de alterar a sensibilidade manualmente.".to_string());
+        }
+    }
     let accel = if enhance_precision { "1" } else { "0" }.to_string();
     let threshold = if enhance_precision { "6" } else { "0" }.to_string();
     let threshold2 = if enhance_precision { "10" } else { "0" }.to_string();
