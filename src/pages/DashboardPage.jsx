@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { getTelemetrySafe } from '../services/tauriBridge';
 
 function percent(value) {
-  return Number.isFinite(Number(value)) ? \`\${Number(value).toFixed(1)}%\` : '—';
+  return Number.isFinite(Number(value)) ? `${Number(value).toFixed(1)}%` : '—';
 }
 
 export default function DashboardPage() {
@@ -53,7 +53,7 @@ export default function DashboardPage() {
           <div style={{ fontWeight: 700, marginTop: 6 }}>{data.cpu_brand}</div>
           <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--accent-metallic)', marginTop: 8 }}>{percent(data.cpu_usage_percent)}</div>
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6 }}>Uso total da CPU • Atualização a cada 2,5 segundos</div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6 }}>Temperatura CPU: {data.cpu_temperature_c != null ? \`\${data.cpu_temperature_c} °C\` : data.cpu_temperature_status}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6 }}>Temperatura CPU: {data.cpu_temperature_c != null ? `${data.cpu_temperature_c} °C` : data.cpu_temperature_status}</div>
         </div>
         <div className="card">
           <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Memória RAM</div>
@@ -64,7 +64,7 @@ export default function DashboardPage() {
           <div style={{ color: 'var(--text-secondary)', fontSize: 13 }}>Sistema operacional</div>
           <div style={{ fontWeight: 700, marginTop: 6 }}>{data.os_name}</div>
           <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>Versão: {data.os_version} ({data.architecture})</div>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6 }}>GPU: {data.gpu_name} • Uso: {data.gpu_usage_percent != null ? percent(data.gpu_usage_percent) : 'Consulte Diagnóstico do DirectX'} • Temp.: {data.gpu_temperature_c != null ? \`\${data.gpu_temperature_c} °C\` : data.gpu_temperature_status}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6 }}>GPU: {data.gpu_name} • Uso: {data.gpu_usage_percent != null ? percent(data.gpu_usage_percent) : 'Consulte Diagnóstico do DirectX'} • Temp.: {data.gpu_temperature_c != null ? `${data.gpu_temperature_c} °C` : data.gpu_temperature_status}</div>
         </div>
       </div>
       <div className="card" style={{ marginBottom: 20 }}>
@@ -82,8 +82,8 @@ export default function DashboardPage() {
             <h3 style={{ marginTop: 0 }}>{chart.title}</h3>
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 110 }}>
               {chart.values.map((v, i) => (
-                <div key={i} style={{ flex: 1, height: \`\${Math.max(2, Math.min(100, v))}%\`, background: chart.color, borderRadius: 2 }}
-                  title={\`\${v.toFixed(1)}%\`} />
+                <div key={i} style={{ flex: 1, height: `${Math.max(2, Math.min(100, v))}%`, background: chart.color, borderRadius: 2 }}
+                  title={`${v.toFixed(1)}%`} />
               ))}
             </div>
             <small style={{ color: 'var(--text-secondary)' }}>Últimas {chart.values.length} amostras</small>
