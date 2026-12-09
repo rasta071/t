@@ -8,11 +8,50 @@ use crate::telemetry::{self, SystemTelemetry};
 const MOUSE_KEY: &str = r"HKCU\Control Panel\Mouse";
 const KEYBOARD_KEY: &str = r"HKCU\Control Panel\Keyboard";
 const GAMEBAR_KEY: &str = r"HKCU\Software\Microsoft\GameBar";
-const DESKTOP_KEY: &str = r"HKCU\Control Panel\Desktop";
 const ACCESS_STICKY_KEY: &str = r"HKCU\Control Panel\Accessibility\StickyKeys";
 const ACCESS_TOGGLE_KEY: &str = r"HKCU\Control Panel\Accessibility\ToggleKeys";
 const ACCESS_FILTER_KEY: &str = r"HKCU\Control Panel\Accessibility\Keyboard Response";
 static TIMER_1MS_ACTIVE: Mutex<bool> = Mutex::new(false);
+#[cfg(target_os = "windows")]
+#[link(name = "user32")]
+extern "system" {
+    fn SystemParametersInfoW(action: u32, ui_param: u32, pv_param: *mut std::ffi::c_void, flags: u32) -> i32;
+}
+
+#[cfg(target_os = "windows")]
+fn get_clicklock_state() -> Result<(bool, u32), String> {
+    let mut enabled: i32 = 0;
+    let mut time_ms: u32 = 1200;
+    let ok_enabled = unsafe { SystemParametersInfoW(0x101E, 0, (&mut enabled as *mut i32).cast(), 0) };
+    let ok_time = unsafe { SystemParametersInfoW(0x2008, 0, (&mut time_ms as *mut u32).cast(), 0) };
+    if ok_enabled == 0 || ok_time == 0 {
+        return Err("O Windows não permitiu consultar o estado do ClickLock.".to_string());
+    }
+    Ok((enabled != 0, time_ms))
+}
+
+#[cfg(target_os = "windows")]
+fn set_clicklock_state(enabled: bool, time_ms: u32) -> Result<(), String> {
+    let mut delay = time_ms.clamp(200, 2200);
+    let mut flag: i32 = if enabled { 1 } else { 0 };
+    let ok_time = unsafe { SystemParametersInfoW(0x2009, 0, (&mut delay as *mut u32).cast(), 2) };
+    let ok_enabled = unsafe { SystemParametersInfoW(0x101F, 0, (&mut flag as *mut i32).cast(), 2) };
+    if ok_time == 0 || ok_enabled == 0 {
+        return Err("O Windows recusou a alteração do ClickLock.".to_string());
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn get_clicklock_state() -> Result<(bool, u32), String> {
+    Err("ClickLock está disponível apenas no Windows.".to_string())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn set_clicklock_state(_enabled: bool, _time_ms: u32) -> Result<(), String> {
+    Err("ClickLock está disponível apenas no Windows.".to_string())
+}
+
 
 #[cfg(target_os = "windows")]
 #[link(name = "winmm")]
@@ -243,10 +282,9 @@ fn refresh_user_settings() {}
 
 fn restore_registry_snapshot(key: &str, snapshot: &Value) -> Result<(), String> {
     let allowed = match key {
-        MOUSE_KEY => &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2", "MouseHoverTime", "ClickLock"][..],
+        MOUSE_KEY => &["MouseSensitivity", "MouseSpeed", "MouseThreshold1", "MouseThreshold2", "MouseHoverTime"][..],
         KEYBOARD_KEY => &["KeyboardSpeed", "KeyboardDelay"][..],
         GAMEBAR_KEY => &["AllowAutoGameMode", "AutoGameModeEnabled"][..],
-        DESKTOP_KEY => &["ClickLockTime"][..],
         ACCESS_STICKY_KEY | ACCESS_TOGGLE_KEY | ACCESS_FILTER_KEY => &["Flags"][..],
         r"HKLM\SYSTEM\CurrentControlSet\Control\PriorityControl" => &["Win32PrioritySeparation"][..],
         r"HKLM\SYSTEM\CurrentControlSet\Services\USB" => &["DisableSelectiveSuspend"][..],
@@ -475,7 +513,7 @@ pub fn get_mouse_tweaks() -> Result<Value, String> {
     let games = query_registry_values(
         r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games",
         &["GPU Priority", "Priority", "Scheduling Category", "SFIO Priority"])?;
-    let clicklock = query_registry_values(MOUSE_KEY, &["ClickLock"])?;
+    let (clicklock_enabled, _clicklock_time) = get_clicklock_state()?;
     let sticky = query_registry_values(ACCESS_STICKY_KEY, &["Flags"])?;
     let toggle = query_registry_values(ACCESS_TOGGLE_KEY, &["Flags"])?;
     let filter = query_registry_values(ACCESS_FILTER_KEY, &["Flags"])?;
@@ -495,7 +533,7 @@ pub fn get_mouse_tweaks() -> Result<Value, String> {
         "mouse_queue": {"enabled": queue_on, "available": true, "requires_reboot": true},
         "islc": {"enabled": islc_on, "available": true, "requires_reboot": true},
         "flags": {"enabled": flags_on, "available": true, "requires_reboot": false},
-        "drag": {"enabled": clicklock.get("ClickLock").and_then(|v| v.get("value")).and_then(Value::as_str) == Some("1"), "available": true, "requires_reboot": false},
+        "drag": {"enabled": clicklock_enabled, "available": true, "requires_reboot": false},
         "sensi": {"enabled": has_active_mouse_backup("Mouse Fix: Sensi 6/11"), "available": true, "requires_reboot": false},
         "timer": {"enabled": timer_1ms_is_active(), "available": true, "requires_reboot": false},
         "sensi_xy": {"enabled": has_active_mouse_backup("Mouse Fix: Sensi XY linear"), "available": true, "requires_reboot": false},
@@ -605,13 +643,20 @@ pub fn set_mouse_tweak(name: String, enabled: bool, confirmed: bool) -> Result<B
                    ("SFIO Priority", "REG_SZ", if enabled { "High".to_string() } else { "Normal".to_string() }),
                ])],
         ),
-        "drag" => apply_registry_batch(
-            "Mouse Fix: Drag ClickLock",
-            &[
-                (MOUSE_KEY, &["ClickLock"], vec![("ClickLock", "REG_SZ", "1".to_string())]),
-                (DESKTOP_KEY, &["ClickLockTime"], vec![("ClickLockTime", "REG_DWORD", "1200".to_string())]),
-            ],
-        ),
+        "drag" => {
+            let (previous_enabled, previous_time) = get_clicklock_state()?;
+            let entry = backup::create_backup(
+                "Mouse Fix: Drag ClickLock",
+                "winapi:mouse_clicklock",
+                json!({"enabled": previous_enabled, "time_ms": previous_time}),
+                json!({"enabled": true, "time_ms": 1200}),
+            )?;
+            if let Err(error) = set_clicklock_state(true, 1200) {
+                let _ = backup::delete_backup(&entry.id);
+                return Err(error);
+            }
+            Ok(entry)
+        },
         "sensi" => apply_registry_change(
             "Mouse Fix: Sensi 6/11",
             MOUSE_KEY,
@@ -745,6 +790,12 @@ pub fn restore_backup(backup_id: String) -> Result<BackupEntry, String> {
         }
         #[cfg(not(target_os = "windows"))]
         return Err("Restauração de plano disponível apenas no Windows.".to_string());
+    } else if target.target_key == "winapi:mouse_clicklock" {
+        let enabled = target.previous_value.get("enabled").and_then(Value::as_bool)
+            .ok_or_else(|| "Backup ClickLock inválido.".to_string())?;
+        let time_ms = target.previous_value.get("time_ms").and_then(Value::as_u64)
+            .ok_or_else(|| "Tempo anterior do ClickLock inválido.".to_string())? as u32;
+        set_clicklock_state(enabled, time_ms)?;
     } else if target.target_key == "registry_batch" {
         let snapshots = target.previous_value.as_object()
             .ok_or_else(|| "Backup composto inválido.".to_string())?;
