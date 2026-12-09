@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Mouse, RotateCcw, Lock, Check, CircleHelp } from 'lucide-react';
+import { Lock, Check, CircleHelp } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import Mouse3DViewer from '../components/Mouse3DViewer';
 import { getMouseTweaksNative, setMouseTweakNative } from '../services/tauriBridge';
@@ -72,13 +72,30 @@ export default function MouseOptimizationPage({ onActionComplete }) {
     const { item, enabled } = pending;
     setPending(null); setBusy(true); setMessage('');
     try {
+      if (item.id === 'reset_all') {
+        const active = DETAILS.filter(detail =>
+          states[detail.id]?.available && states[detail.id]?.enabled
+        );
+        const restored = [];
+        for (const detail of active) {
+          await setMouseTweakNative(detail.id, false, true);
+          restored.push(detail.label);
+        }
+        await refresh();
+        setMessage(active.length
+          ? 'Ajustes restaurados para os valores anteriores: ' + restored.join(', ') + '.'
+          : 'Não havia ajustes ativos para restaurar.');
+        onActionComplete?.();
+        return;
+      }
       const backup = await setMouseTweakNative(item.id, enabled, true);
       await refresh();
       const reboot = item.reboot ? ' Reinicie o Windows para concluir.' : '';
-      setMessage(`${item.label}: ${enabled ? 'ativado' : 'desativado'}. Backup ${backup.id}.${reboot}`);
+      setMessage(item.label + ': ' + (enabled ? 'ativado' : 'restaurado para o valor anterior') + '. Backup ' + backup.id + '.' + reboot);
       onActionComplete?.();
     } catch (error) {
-      setMessage(`Não foi possível aplicar ${item.label}: ${error.message || error}`);
+      await refresh();
+      setMessage('Não foi possível concluir ' + item.label + ': ' + (error.message || error));
     } finally { setBusy(false); }
   };
 
@@ -110,7 +127,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
         <div className="precision-page-actions">
           <span>{enabledCount} de {supportedCount} ativos</span>
           <button className="btn-secondary precision-reset-button" disabled={busy || loading || enabledCount === 0}
-            onClick={() => setMessage('Desative os ajustes individualmente para restaurar cada backup com segurança.')}>
+            onClick={() => setPending({ item: { id: 'reset_all', label: 'TODOS OS AJUSTES' }, enabled: false })}>
             Desativar tudo
           </button>
         </div>
@@ -142,8 +159,13 @@ export default function MouseOptimizationPage({ onActionComplete }) {
       {loading && <div className="device-feedback">Lendo os ajustes do Windows...</div>}
       <div className="precision-footnote"><CircleHelp size={13} /> Os controles indisponíveis ficam bloqueados, sem alterar o Windows, até a implementação completa.</div>
 
-      <ConfirmModal open={Boolean(pending)} title={pending ? `${pending.enabled ? 'Ativar' : 'Desativar'} ${pending.item.label}` : ''}
-        description={pending ? `O J4N Fix salvará os valores atuais do Registro em um backup antes de aplicar ${pending.enabled ? 'o ajuste' : 'a restauração padrão'}. Para ajustes do sistema, o Windows poderá exibir o UAC; somente confirme se você iniciou esta ação no J4N Fix.` : ''}
+      <ConfirmModal open={Boolean(pending)}
+        title={pending?.item.id === 'reset_all'
+          ? 'Restaurar todos os ajustes ativos'
+          : pending ? (pending.enabled ? 'Ativar ' : 'Desativar ') + pending.item.label : ''}
+        description={pending?.item.id === 'reset_all'
+          ? 'O J4N Fix vai restaurar os backups originais dos ajustes ativos. O Windows pode solicitar UAC para cada ajuste de sistema; se algum pedido for cancelado ou falhar, os ajustes restantes poderão ser desativados individualmente.'
+          : pending ? 'O J4N Fix salvará os valores atuais do Registro antes de aplicar ' + (pending.enabled ? 'o ajuste' : 'a restauração dos valores anteriores') + '. Para ajustes de sistema, o Windows poderá exibir o UAC; só confirme se iniciou esta ação no J4N Fix.' : ''}
         onConfirm={apply} onCancel={() => setPending(null)} />
     </div>
   );
