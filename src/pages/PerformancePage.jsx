@@ -15,13 +15,13 @@ export default function PerformancePage({ onActionComplete }) {
       if (action.type === 'power_high' || action.type === 'power_balanced') {
         const mode = action.type === 'power_high' ? 'high_performance' : 'balanced';
         const backup = await setPowerPlanNative(mode, true);
-        setFeedback(\`Plano de energia aplicado. Estado anterior salvo para restauração: \${backup.id}\`);
+        setFeedback(`Plano de energia aplicado. Estado anterior salvo para restauração: ${backup.id}`);
       } else if (action.type === 'clean_temp') {
         const record = await cleanTempFilesNative(true);
-        setFeedback(\`Limpeza concluída. \${record.applied_value?.removed_files ?? 0} arquivo(s) removido(s), \${record.applied_value?.skipped_files ?? 0} ignorado(s). Esta operação não é reversível.\`);
+        setFeedback(`Limpeza concluída. ${record.applied_value?.removed_files ?? 0} arquivo(s) removido(s), ${record.applied_value?.skipped_files ?? 0} ignorado(s). Esta operação não é reversível.`);
       }
       onActionComplete?.();
-    } catch (err) { setFeedback(\`Erro: \${err.message || err}\`); }
+    } catch (err) { setFeedback(`Erro: ${err.message || err}`); }
     finally { setBusy(false); }
   };
 
