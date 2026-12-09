@@ -120,8 +120,13 @@ fn restore_registry_snapshot(key: &str, snapshot: &Value) -> Result<(), String> 
             return Err(format!("Valor de Registro não permitido: {}", name));
         }
         if saved.is_null() {
-            // Values not present before the change must be removed again.
-            let _ = delete_registry_value(key, name);
+            // Values that did not exist before the change must be absent after restore.
+            // Check first so an already-absent value is treated as successfully restored.
+            let current = query_registry_values(key, &[name])?;
+            if current.get(name).map(Value::is_null).unwrap_or(true) {
+                continue;
+            }
+            delete_registry_value(key, name)?;
             continue;
         }
         let kind = saved.get("kind").and_then(Value::as_str)
@@ -157,7 +162,17 @@ fn apply_registry_change(label: &str, key: &str, names: &[&str],
         label, &format!("registry:{}", key), previous.clone(), applied)?;
     for (name, kind, value) in values {
         if let Err(error) = set_registry_value(key, name, kind, value) {
-            let _ = restore_registry_snapshot(key, &previous);
+            if let Err(rollback_error) = restore_registry_snapshot(key, &previous) {
+                let _ = backup::mark_recovery_required(&entry.id);
+                write_log("ERROR", &format!(
+                    "{} falhou e a reversão automática também falhou; backup {} mantido. Erro original: {}; erro de reversão: {}",
+                    label, entry.id, error, rollback_error
+                ));
+                return Err(format!(
+                    "{}. A reversão automática também falhou; use o backup {} em Backup e restauração. Detalhe: {}",
+                    error, entry.id, rollback_error
+                ));
+            }
             let _ = backup::delete_backup(&entry.id);
             return Err(error);
         }
@@ -251,10 +266,25 @@ fn apply_registry_batch(
     for (key, _names, values) in changes {
         for (name, kind, value) in values {
             if let Err(error) = set_registry_value(key, name, kind, value) {
+                let mut rollback_errors = Vec::new();
                 if let Some(snapshots) = previous.as_object() {
                     for (restore_key, snapshot) in snapshots {
-                        let _ = restore_registry_snapshot(restore_key, snapshot);
+                        if let Err(rollback_error) = restore_registry_snapshot(restore_key, snapshot) {
+                            rollback_errors.push(format!("{}: {}", restore_key, rollback_error));
+                        }
                     }
+                }
+                if !rollback_errors.is_empty() {
+                    let details = rollback_errors.join("; ");
+                    let _ = backup::mark_recovery_required(&entry.id);
+                    write_log("ERROR", &format!(
+                        "{} falhou e a reversão automática ficou incompleta; backup {} mantido. Erro original: {}; erros de reversão: {}",
+                        label, entry.id, error, details
+                    ));
+                    return Err(format!(
+                        "{}. A reversão automática ficou incompleta. Use o backup {} em Backup e restauração. Detalhes: {}",
+                        error, entry.id, details
+                    ));
                 }
                 let _ = backup::delete_backup(&entry.id);
                 return Err(error);
@@ -465,7 +495,7 @@ pub fn restore_backup(backup_id: String) -> Result<BackupEntry, String> {
     let target = backup::load_backups()?.into_iter()
         .find(|b| b.id == backup_id)
         .ok_or_else(|| "Backup não encontrado.".to_string())?;
-    if target.status != "applied" {
+    if target.status != "applied" && target.status != "recovery_required" {
         return Err("Este registro não contém uma alteração reversível pendente.".to_string());
     }
 
