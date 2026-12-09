@@ -310,7 +310,7 @@ async function processLifecycleEvent(
   if (licenseLookupError) throw new Error("Não foi possível localizar as licenças da assinatura.");
 
   const licenseUpdate = await supabase.from("licenses")
-    .update({ status: "inactive", expires_at: now })
+    .update({ status: "revoked", expires_at: now })
     .eq("subscription_id", subscriptionDbId);
   if (licenseUpdate.error) throw new Error("Não foi possível desativar a licença.");
 
