@@ -3,7 +3,7 @@
 #[cfg(target_os = "windows")]
 fn relaunch_elevated() -> bool {
     use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::UI::Shell::{IsUserAnAdmin, ShellExecuteW, SW_SHOWNORMAL};
+    use windows_sys::Win32::UI::Shell::{IsUserAnAdmin, ShellExecuteW};
 
     unsafe {
         if IsUserAnAdmin() != 0 {
@@ -19,12 +19,12 @@ fn relaunch_elevated() -> bool {
         // J4N Fix does not use command-line arguments for normal startup.
         // The "runas" verb triggers the standard Windows UAC consent prompt.
         let _result = ShellExecuteW(
-            0,
+            std::ptr::null_mut(),
             verb.as_ptr(),
             file.as_ptr(),
             std::ptr::null(),
             std::ptr::null(),
-            SW_SHOWNORMAL,
+            1, // SW_SHOWNORMAL
         );
         // The current non-elevated process must always exit. Only the new UAC-launched
         // process is allowed to continue into the Tauri runtime.
