@@ -523,6 +523,84 @@ pub fn open_system_tool(tool_name: String) -> Result<String, String> {
     Ok(format!("Ferramenta {} acionada.", tool_name))
 }
 
+
+#[cfg(target_os = "windows")]
+fn ping_average_and_jitter(host: &str) -> Result<(Option<u32>, Option<u32>, u32), String> {
+    let output = Command::new("ping")
+        .args(["-n", "3", "-w", "900", host])
+        .output()
+        .map_err(|e| format!("Não foi possível executar o teste de ping: {}", e))?;
+    let text = String::from_utf8_lossy(&output.stdout).to_lowercase();
+    let mut times: Vec<f64> = Vec::new();
+    for token in text.split_whitespace() {
+        let marker = if let Some(index) = token.find("tempo=") {
+            Some((index + "tempo=".len(), false))
+        } else if let Some(index) = token.find("time=") {
+            Some((index + "time=".len(), false))
+        } else if let Some(index) = token.find("tempo<") {
+            Some((index + "tempo<".len(), true))
+        } else if let Some(index) = token.find("time<") {
+            Some((index + "time<".len(), true))
+        } else { None };
+        if let Some((start, less_than)) = marker {
+            let tail = &token[start..];
+            let numeric: String = tail.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+            if less_than {
+                times.push(0.5);
+            } else if let Ok(value) = numeric.parse::<f64>() {
+                times.push(value);
+            }
+        }
+    }
+    let loss = (((3usize.saturating_sub(times.len().min(3))) as f64 / 3.0) * 100.0).round() as u32;
+    if times.is_empty() {
+        return Ok((None, None, 100));
+    }
+    let avg = (times.iter().sum::<f64>() / times.len() as f64).round() as u32;
+    let jitter = if times.len() < 2 { 0 } else {
+        let differences: Vec<f64> = times.windows(2).map(|pair| (pair[1] - pair[0]).abs()).collect();
+        (differences.iter().sum::<f64>() / differences.len() as f64).round() as u32
+    };
+    Ok((Some(avg), Some(jitter), loss))
+}
+
+#[tauri::command]
+pub fn test_connection(custom_host: Option<String>) -> Result<Value, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let mut targets: Vec<(&str, String)> = vec![
+            ("Cloudflare", "1.1.1.1".to_string()),
+            ("Google", "8.8.8.8".to_string()),
+        ];
+        if let Some(input) = custom_host {
+            let candidate = input.trim().split(':').next().unwrap_or("").trim().to_string();
+            if !candidate.is_empty() {
+                if candidate.len() > 253 || !candidate.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-') {
+                    return Err("Informe um IP ou hostname válido. A porta é opcional e não participa do ping ICMP.".to_string());
+                }
+                targets.push(("Seu servidor", candidate));
+            }
+        }
+        let mut results = Vec::new();
+        for (name, host) in targets {
+            let (avg, jitter, loss) = ping_average_and_jitter(&host)?;
+            results.push(json!({
+                "name": name,
+                "host": host,
+                "avg_ms": avg,
+                "jitter_ms": jitter,
+                "loss_percent": loss
+            }));
+        }
+        return Ok(Value::Array(results));
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = custom_host;
+        Err("O teste de conexão está disponível apenas no aplicativo Windows.".to_string())
+    }
+}
+
 #[tauri::command]
 pub fn get_device_fingerprint() -> Result<String, String> {
     let host = std::env::var("COMPUTERNAME")
