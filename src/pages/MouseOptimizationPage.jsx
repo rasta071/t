@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Mouse, RotateCcw, Lock, Check, CircleHelp } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
+import Mouse3DViewer from '../components/Mouse3DViewer';
 import { getMouseTweaksNative, setMouseTweakNative } from '../services/tauriBridge';
 
 const TWEAKS_LEFT = [
@@ -117,10 +118,8 @@ export default function MouseOptimizationPage({ onActionComplete }) {
 
       <section className="precision-mouse-workspace" aria-label="Ajustes de precisão do mouse">
         {renderList(TWEAKS_LEFT)}
-        <div className="precision-mouse-illustration" aria-label="Ilustração de mouse">
-          <div className="precision-mouse-wheel" />
-          <div className="precision-mouse-seam" />
-          <div className="precision-mouse-logo">J4N</div>
+        <div className="precision-mouse-illustration" aria-label="Modelo 3D interativo do mouse">
+          <Mouse3DViewer compact height={250} />
         </div>
         {renderList(TWEAKS_RIGHT)}
       </section>
