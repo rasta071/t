@@ -110,7 +110,7 @@ async function sendLicenseEmail(email: string, name: string, licenseKey: string)
     "<p>Olá, " + safeName + ". Seu pagamento foi confirmado e sua licença está pronta.</p>" +
     "<div style=\"padding:18px;background:#101827;color:#fff;border-radius:10px;font-size:20px;font-weight:bold;letter-spacing:1px;text-align:center\">" +
     safeKey + "</div>" +
-    "<p>Abra o J4N Fix, cole a chave na tela de ativação e clique em Acessar painel.</p>" +
+    "<p>Abra o J4N Fix, cole a chave na tela de ativação e clique em Validar e entrar.</p>" +
     "<p>Esta licença deve ser ativada no computador permitido pelo seu plano. Guarde este e-mail.</p>" +
     "<p>Equipe J4N Fix</p></div>";
   const response = await fetch("https://api.resend.com/emails", {
@@ -127,7 +127,7 @@ async function sendLicenseEmail(email: string, name: string, licenseKey: string)
       text:
         "Olá, " + (name || "cliente") + ". Seu pagamento foi confirmado.\n\n" +
         "Sua KEY J4N Fix: " + licenseKey + "\n\n" +
-        "Abra o aplicativo, cole a chave na tela de ativação e clique em Acessar painel.\n\nEquipe J4N Fix.",
+        "Abra o aplicativo, cole a chave na tela de ativação e clique em Validar e entrar.\n\nEquipe J4N Fix.",
     }),
     signal: AbortSignal.timeout(12000),
   });
