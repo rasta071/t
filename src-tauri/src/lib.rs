@@ -13,6 +13,7 @@ pub fn run() {
             commands::get_optimization_settings,
             commands::get_mouse_tweaks,
             commands::set_mouse_tweak,
+            commands::test_connection,
             commands::set_mouse_settings,
             commands::set_keyboard_settings,
             commands::set_game_mode,
