@@ -1,0 +1,21 @@
+# Dependências e builds
+node_modules/
+dist/
+dist-ssr/
+src-tauri/target/
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Logs, dumps e arquivos temporários
+*.log
+*.dmp
+*.tmp
+.DS_Store
+Thumbs.db

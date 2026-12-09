@@ -1,0 +1,24 @@
+mod backup;
+mod commands;
+mod security;
+mod telemetry;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    security::write_log("INFO", "Inicializando J4N Fix — Commercial Edition v1.0.0");
+
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            commands::get_system_telemetry,
+            commands::list_backups,
+            commands::set_power_plan,
+            commands::clean_temp_files,
+            commands::restore_backup,
+            commands::remove_backup,
+            commands::open_system_tool,
+            commands::get_device_fingerprint,
+            commands::log_client_event,
+        ])
+        .run(tauri::generate_context!())
+        .expect("Erro crítico ao iniciar o J4N Fix");
+}
