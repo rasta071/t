@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Mouse, SlidersHorizontal, ShieldCheck, RotateCcw } from 'lucide-react';
+import { Mouse, SlidersHorizontal, ShieldCheck, RotateCcw, Check } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import Mouse3DViewer from '../components/Mouse3DViewer';
 import { getOptimizationSettingsNative, setMouseSettingsNative } from '../services/tauriBridge';
 
 const MOUSE_MODELS = [
-  { id: 'attack_shark_x3', name: 'Attack Shark X3', detail: 'Modelo simétrico ultraleve • prévia 3D ilustrativa' },
-  { id: 'ergonomic', name: 'Mouse ergonômico universal', detail: 'Formato ergonômico • prévia 3D ilustrativa' },
+  { id: 'attack_shark_x3', name: 'Attack Shark X3', detail: 'Mouse ultraleve sem fio • modelo selecionado', badge: 'ATTACK SHARK' },
+  { id: 'ergonomic', name: 'Mouse ergonômico universal', detail: 'Perfil genérico para outros modelos', badge: 'UNIVERSAL' },
 ];
 
 export default function MouseOptimizationPage({ onActionComplete }) {
@@ -17,6 +17,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const selected = MOUSE_MODELS.find((item) => item.id === model) || MOUSE_MODELS[0];
 
   useEffect(() => {
     let alive = true;
@@ -53,35 +54,47 @@ export default function MouseOptimizationPage({ onActionComplete }) {
       <header className="device-page-heading">
         <div>
           <div className="device-eyebrow">01 • MOUSE</div>
-          <h2>Menos delay. Mais controle.</h2>
-          <p>Selecione seu modelo e configure os ajustes disponíveis no Windows.</p>
+          <h2>Seu mouse. Seu controle.</h2>
+          <p>Escolha o modelo para abrir a visualização correspondente e ajustar as opções do Windows.</p>
         </div>
         <span className="device-status-pill"><ShieldCheck size={14} /> AJUSTES REVERSÍVEIS</span>
       </header>
 
+      <section className="device-glass-card">
+        <div className="device-card-topline">
+          <div className="device-card-label"><Mouse size={15} /> SELECIONE SEU MOUSE</div>
+          <span className="device-subtle-tag">BIBLIOTECA DE DISPOSITIVOS</span>
+        </div>
+        <div className="device-model-choice-grid">
+          {MOUSE_MODELS.map((item) => (
+            <button key={item.id} type="button" className={`device-model-choice ${model === item.id ? 'is-selected' : ''}`}
+              onClick={() => setModel(item.id)} disabled={busy} aria-pressed={model === item.id}>
+              <span className="device-choice-icon"><Mouse size={22} /></span>
+              <span className="device-choice-copy"><small>{item.badge}</small><strong>{item.name}</strong><span>{item.detail}</span></span>
+              {model === item.id && <Check className="device-choice-check" size={17} />}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <div className="device-hero-grid">
         <section className="device-glass-card device-model-card">
           <div className="device-card-topline">
-            <div className="device-card-label"><Mouse size={15} /> MODELO DO MOUSE</div>
+            <div className="device-card-label"><Mouse size={15} /> MODELO SELECIONADO</div>
             <span className="device-subtle-tag">VISUALIZAÇÃO 3D</span>
           </div>
-          <label className="device-field-label" htmlFor="mouse-model-select">Seu dispositivo</label>
-          <select id="mouse-model-select" className="input-dark device-model-select" value={model}
-            onChange={(event) => setModel(event.target.value)} disabled={busy}>
-            {MOUSE_MODELS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
           <Mouse3DViewer profile={model} zoom={4.2} autoRotate />
           <div className="device-model-caption">
-            <strong>{MOUSE_MODELS.find((item) => item.id === model)?.name}</strong>
-            <span>{MOUSE_MODELS.find((item) => item.id === model)?.detail}</span>
+            <strong>{selected.name}</strong>
+            <span>{selected.detail}</span>
           </div>
-          <p className="device-disclaimer">A prévia representa o formato do dispositivo. A seleção não altera firmware, DPI ou polling rate do mouse.</p>
+          <p className="device-disclaimer">A prévia 3D é ilustrativa e não representa CAD oficial. A escolha do modelo não altera DPI, polling rate ou firmware; os ajustes abaixo são configurações reais do ponteiro do Windows.</p>
         </section>
 
         <section className="device-glass-card device-controls-card">
           <div className="device-card-label"><SlidersHorizontal size={15} /> CONFIGURAÇÕES DO WINDOWS</div>
-          <h3>Seu mouse, do seu jeito.</h3>
-          <p className="device-section-description">Os controles abaixo alteram apenas as configurações documentadas do ponteiro do Windows e permitem restauração pelo backup.</p>
+          <h3>Menos delay. Mais controle.</h3>
+          <p className="device-section-description">Ajuste a velocidade do ponteiro e a aceleração. O J4N Fix registra os valores anteriores antes de aplicar as alterações.</p>
 
           <div className="device-setting-block">
             <div className="device-setting-heading">
@@ -95,7 +108,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
 
           <label className="device-toggle-row">
             <span className="device-toggle-icon"><Mouse size={17} /></span>
-            <span className="device-toggle-copy"><strong>Aprimorar precisão do ponteiro</strong><small>Controla a aceleração do ponteiro do Windows.</small></span>
+            <span className="device-toggle-copy"><strong>Aprimorar precisão do ponteiro</strong><small>Ativa ou desativa a aceleração do ponteiro do Windows.</small></span>
             <input type="checkbox" checked={enhancePrecision} onChange={(event) => setEnhancePrecision(event.target.checked)} disabled={busy} />
           </label>
 

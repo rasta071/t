@@ -204,3 +204,32 @@ body {
   .device-model-toolbar { align-items: stretch; flex-direction: column; }
   .device-model-toolbar .device-model-select { width: 100%; }
 }
+
+
+/* Selectable hardware cards shared by mouse and keyboard workspaces. */
+.device-model-choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.device-model-choice {
+  position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 82px; padding: 14px; text-align: left; cursor: pointer;
+  color: var(--text-primary); background: rgba(8,13,20,.42);
+  border: 1px solid var(--border-subtle); border-radius: 13px;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.device-model-choice:hover { border-color: rgba(69,201,130,.45); transform: translateY(-1px); }
+.device-model-choice.is-selected {
+  border-color: rgba(69,201,130,.72);
+  background: linear-gradient(115deg, rgba(34,197,94,.16), rgba(34,197,94,.045));
+  box-shadow: inset 0 0 0 1px rgba(69,201,130,.12), 0 8px 24px rgba(0,0,0,.12);
+}
+.device-choice-icon {
+  flex: 0 0 42px; width: 42px; height: 42px; display: grid; place-items: center;
+  color: #8fe2ae; background: rgba(34,197,94,.12); border-radius: 11px;
+}
+.device-choice-copy { min-width: 0; display: flex; flex: 1; flex-direction: column; gap: 4px; }
+.device-choice-copy small { color: #8fe2ae; font-size: 9px; font-weight: 800; letter-spacing: .12em; }
+.device-choice-copy strong { font-size: 13px; }
+.device-choice-copy span { color: var(--text-secondary); font-size: 10px; line-height: 1.4; }
+.device-choice-check { flex: 0 0 auto; color: #8fe2ae; }
+@media (max-width:620px) {
+  .device-model-choice-grid { grid-template-columns: 1fr; }
+}
