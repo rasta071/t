@@ -270,34 +270,61 @@ async function processLifecycleEvent(
   if (!subscriptionDbId) return;
 
   if (eventType === "subscription_canceled") {
-    await supabase.from("subscriptions")
+    const { error } = await supabase.from("subscriptions")
       .update({ status: "canceled", cancel_at_period_end: true, updated_at: new Date().toISOString() })
       .eq("id", subscriptionDbId);
+    if (error) throw new Error("Não foi possível registrar o cancelamento da assinatura.");
     return;
   }
 
   if (eventType === "subscription_late") {
-    await supabase.from("subscriptions")
+    const { error } = await supabase.from("subscriptions")
       .update({ status: "past_due", cancel_at_period_end: false, updated_at: new Date().toISOString() })
       .eq("id", subscriptionDbId);
+    if (error) throw new Error("Não foi possível registrar o atraso da assinatura.");
     return;
   }
 
-  if (["order_refunded", "purchase_refunded", "compra_reembolsada", "chargeback"].includes(eventType)) {
-    const now = new Date().toISOString();
-    await supabase.from("subscriptions")
-      .update({ status: "canceled", cancel_at_period_end: false, current_period_end: now, updated_at: now })
-      .eq("id", subscriptionDbId);
-    const { data: licenses } = await supabase.from("licenses").select("id")
-      .eq("subscription_id", subscriptionDbId);
-    await supabase.from("licenses")
-      .update({ status: "inactive", expires_at: now })
-      .eq("subscription_id", subscriptionDbId);
-    if (Array.isArray(licenses) && licenses.length > 0) {
-      await supabase.from("devices")
-        .update({ revoked_at: now })
-        .in("license_id", licenses.map((license: Record<string, unknown>) => license.id));
-    }
+  const isTrialCanceled = eventType === "subscription_trial_canceled";
+  const isRefund = [
+    "order_refunded", "purchase_refund", "purchase_refunded",
+    "compra_reembolsada", "chargeback",
+  ].includes(eventType);
+  if (!isTrialCanceled && !isRefund) return;
+
+  const now = new Date().toISOString();
+  const subscriptionUpdate = await supabase.from("subscriptions")
+    .update({
+      status: "canceled",
+      cancel_at_period_end: false,
+      current_period_end: now,
+      updated_at: now,
+    })
+    .eq("id", subscriptionDbId);
+  if (subscriptionUpdate.error) throw new Error("Não foi possível bloquear a assinatura cancelada.");
+
+  const { data: licenses, error: licenseLookupError } = await supabase
+    .from("licenses").select("id").eq("subscription_id", subscriptionDbId);
+  if (licenseLookupError) throw new Error("Não foi possível localizar as licenças da assinatura.");
+
+  const licenseUpdate = await supabase.from("licenses")
+    .update({ status: "inactive", expires_at: now })
+    .eq("subscription_id", subscriptionDbId);
+  if (licenseUpdate.error) throw new Error("Não foi possível desativar a licença.");
+
+  if (Array.isArray(licenses) && licenses.length > 0) {
+    const deviceUpdate = await supabase.from("devices")
+      .update({ revoked_at: now })
+      .in("license_id", licenses.map((license: Record<string, unknown>) => license.id));
+    if (deviceUpdate.error) throw new Error("Não foi possível revogar os dispositivos da licença.");
+  }
+
+  if (isRefund && orderId) {
+    const paymentStatus = eventType === "chargeback" ? "chargeback" : "refunded";
+    const paymentUpdate = await supabase.from("payments")
+      .update({ status: paymentStatus })
+      .eq("provider_payment_id", orderId);
+    if (paymentUpdate.error) throw new Error("Não foi possível atualizar o registro do pagamento.");
   }
 }
 
@@ -359,7 +386,7 @@ Deno.serve(async (req) => {
     if (eventError) throw new Error("Não foi possível registrar o evento.");
 
     if (["order_refunded", "purchase_refunded", "compra_reembolsada", "chargeback",
-         "subscription_canceled", "subscription_late"].includes(eventType)) {
+         "subscription_canceled", "subscription_late", "subscription_trial_canceled"].includes(eventType)) {
       await processLifecycleEvent(supabase, eventType, providerSubscriptionId, orderId);
       await updateWebhookEvent(supabase, eventId, "processed");
       return json({ received: true, processed: true });
