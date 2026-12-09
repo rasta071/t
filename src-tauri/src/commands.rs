@@ -141,11 +141,20 @@ fn run_registry_edits(key: &str, edits: &[RegistryEdit]) -> Result<(), String> {
         Ok(())
     } else {
         let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        Err(if detail.is_empty() {
-            "O Windows não autorizou a alteração do Registro. Confira a solicitação do UAC e tente novamente.".to_string()
+        let normalized = detail.to_lowercase();
+        if normalized.contains("cancel") || normalized.contains("cancelado") {
+            Err(format!("UAC_CANCELLED: {}", if detail.is_empty() {
+                "A solicitação de permissão foi cancelada.".to_string()
+            } else {
+                detail
+            }))
         } else {
-            format!("O Windows não autorizou a alteração do Registro: {}", detail)
-        })
+            Err(if detail.is_empty() {
+                "O Windows não autorizou a alteração do Registro. Confira a solicitação do UAC e tente novamente.".to_string()
+            } else {
+                format!("O Windows não autorizou a alteração do Registro: {}", detail)
+            })
+        }
     }
 }
 
@@ -346,31 +355,41 @@ fn apply_registry_batch(
     let previous = Value::Object(previous_map);
     let applied = Value::Object(applied_map);
     let entry = backup::create_backup(label, "registry_batch", previous.clone(), applied)?;
+    let mut applied_keys: Vec<&str> = Vec::new();
     for (key, _names, values) in changes {
         if let Err(error) = apply_registry_values(key, values) {
+            let cancelled_uac = error.starts_with("UAC_CANCELLED:");
+            let mut rollback_targets = applied_keys.clone();
+            if !cancelled_uac {
+                rollback_targets.push(*key);
+            }
+
             let mut rollback_errors = Vec::new();
-            if let Some(snapshots) = previous.as_object() {
-                for (restore_key, snapshot) in snapshots {
+            for restore_key in rollback_targets.iter().rev() {
+                if let Some(snapshot) = previous.get(*restore_key) {
                     if let Err(rollback_error) = restore_registry_snapshot(restore_key, snapshot) {
                         rollback_errors.push(format!("{}: {}", restore_key, rollback_error));
                     }
                 }
             }
+
+            let display_error = error.strip_prefix("UAC_CANCELLED:").unwrap_or(&error).trim().to_string();
             if !rollback_errors.is_empty() {
                 let details = rollback_errors.join("; ");
                 let _ = backup::mark_recovery_required(&entry.id);
                 write_log("ERROR", &format!(
                     "{} falhou e a reversão automática ficou incompleta; backup {} mantido. Erro original: {}; erros de reversão: {}",
-                    label, entry.id, error, details
+                    label, entry.id, display_error, details
                 ));
                 return Err(format!(
                     "{}. A reversão automática ficou incompleta. Use o backup {} em Backup e restauração. Detalhes: {}",
-                    error, entry.id, details
+                    display_error, entry.id, details
                 ));
             }
             let _ = backup::delete_backup(&entry.id);
-            return Err(error);
+            return Err(display_error);
         }
+        applied_keys.push(*key);
     }
     refresh_user_settings();
     write_log("INFO", &format!("{} aplicado; backup {}", label, entry.id));
