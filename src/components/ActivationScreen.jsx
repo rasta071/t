@@ -64,7 +64,7 @@ export default function ActivationScreen({ onAuthenticated }) {
         </button>
         {result && <div style={{ marginTop: 14, padding: 12, borderRadius: 8,
           background: result.valid ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-          border: \`1px solid \${result.valid ? 'var(--ok)' : 'var(--danger)'}\`,
+          border: `1px solid ${result.valid ? 'var(--ok)' : 'var(--danger)'}`,
           display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
           {result.valid ? <ShieldCheck size={18} color="#22c55e" /> : <AlertCircle size={18} color="#ef4444" />}
           <span>{result.message}</span>
