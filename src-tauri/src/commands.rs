@@ -1075,18 +1075,80 @@ pub fn test_connection(custom_host: Option<String>) -> Result<Value, String> {
 }
 
 #[tauri::command]
-pub fn get_device_fingerprint() -> Result<String, String> {
-    let host = std::env::var("COMPUTERNAME")
-        .or_else(|_| std::env::var("HOSTNAME"))
-        .unwrap_or_else(|_| "unknown-host".to_string());
-    let user = std::env::var("USERNAME")
-        .or_else(|_| std::env::var("USER"))
-        .unwrap_or_else(|_| "unknown-user".to_string());
-    let raw = format!("{}|{}|{}", host, user, std::env::consts::OS);
-    use sha2::{Digest, Sha256};
-    let mut hasher = Sha256::new();
-    hasher.update(raw.as_bytes());
-    Ok(format!("{:x}", hasher.finalize()))
+pub fn get_device_fingerprint(app: tauri::AppHandle) -> Result<String, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use tauri::Manager;
+
+        // MachineGuid remains stable across normal Windows updates and differs
+        // between installations of Windows. It is never sent to the server.
+        let output = Command::new("reg")
+            .args([
+                "query",
+                r"HKLM\SOFTWARE\Microsoft\Cryptography",
+                "/v",
+                "MachineGuid",
+            ])
+            .output()
+            .map_err(|error| format!("Não foi possível consultar a identidade do Windows: {}", error))?;
+
+        if !output.status.success() {
+            return Err("O Windows não forneceu um identificador confiável para este computador.".to_string());
+        }
+
+        let registry_text = String::from_utf8_lossy(&output.stdout);
+        let machine_guid = registry_text
+            .lines()
+            .find(|line| line.to_ascii_lowercase().contains("machineguid"))
+            .and_then(|line| line.split_whitespace().last())
+            .filter(|value| value.len() >= 16 && value.chars().all(|c| c.is_ascii_hexdigit() || *c == '-'))
+            .ok_or_else(|| "Não foi possível ler o identificador do Windows.".to_string())?
+            .to_ascii_lowercase();
+
+        // A fresh installation token makes a clean Windows reinstall or
+        // removal of J4N Fix application data require a paid reactivation.
+        // The token is kept in the per-user app data directory, not in the
+        // repository or browser storage.
+        let app_data = app.path().app_data_dir()
+            .map_err(|error| format!("Não foi possível localizar os dados locais do aplicativo: {}", error))?;
+        std::fs::create_dir_all(&app_data)
+            .map_err(|error| format!("Não foi possível preparar a identidade local: {}", error))?;
+        let token_path = app_data.join("installation.id");
+
+        let installation_id = match std::fs::read_to_string(&token_path) {
+            Ok(value) if value.trim().len() >= 32 => value.trim().to_string(),
+            _ => {
+                let new_id = uuid::Uuid::new_v4().to_string();
+                match std::fs::OpenOptions::new().write(true).create_new(true).open(&token_path) {
+                    Ok(mut file) => {
+                        use std::io::Write;
+                        file.write_all(new_id.as_bytes())
+                            .map_err(|error| format!("Não foi possível salvar a identidade desta instalação: {}", error))?;
+                        new_id
+                    }
+                    Err(_) => std::fs::read_to_string(&token_path)
+                        .map_err(|error| format!("Não foi possível recuperar a identidade desta instalação: {}", error))?
+                        .trim().to_string(),
+                }
+            }
+        };
+
+        if installation_id.len() < 32 {
+            return Err("A identidade local da instalação está inválida. Reinstale o aplicativo.".to_string());
+        }
+
+        use sha2::{Digest, Sha256};
+        let raw = format!("j4nfix-device-v2|{}|{}", machine_guid, installation_id);
+        let mut hasher = Sha256::new();
+        hasher.update(raw.as_bytes());
+        return Ok(format!("{:x}", hasher.finalize()));
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+        Err("A identificação de licença está disponível apenas no Windows.".to_string())
+    }
 }
 
 
