@@ -167,7 +167,7 @@ export default function MouseOptimizationPage({ onActionComplete, plan = 'basic'
         <p className="device-section-description">{detectionMessage}</p>
         {detectedMice.map((device, index) => (
           <div className="device-fact" key={device.instance_id || device.name + index}>
-            <span>Dispositivo reconhecido pelo Windows</span><strong>{device.name}</strong>
+            <span>{device.manufacturer || 'Dispositivo reconhecido pelo Windows'}</span><strong>{device.name}</strong>
           </div>
         ))}
       </section>
