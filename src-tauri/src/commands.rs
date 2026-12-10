@@ -1278,7 +1278,7 @@ $items | ConvertTo-Json -Depth 3 -Compress"#;
             .map_err(|error| format!("Resposta inválida ao detectar dispositivos: {}", error))?;
         let rows = match value {
             Value::Array(items) => items,
-            Value::Object(_) => vec![value],
+            other @ Value::Object(_) => vec![other],
             _ => Vec::new(),
         };
         let mut devices = Vec::new();
