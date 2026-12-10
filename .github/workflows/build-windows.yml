@@ -27,6 +27,7 @@ jobs:
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       VITE_KIWIFY_MANAGE_URL: ${{ vars.VITE_KIWIFY_MANAGE_URL }}
+      VITE_KIWIFY_REACTIVATION_URL: ${{ vars.VITE_KIWIFY_REACTIVATION_URL }}
 
     steps:
       - name: Checkout
