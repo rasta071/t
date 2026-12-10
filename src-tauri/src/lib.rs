@@ -25,6 +25,7 @@ pub fn run() {
             commands::remove_backup,
             commands::open_system_tool,
             commands::get_device_fingerprint,
+            commands::get_legacy_device_fingerprint,
             commands::log_client_event,
             commands::install_app_update,
         ])
