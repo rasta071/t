@@ -1236,3 +1236,70 @@ pub fn log_client_event(level: String, message: String) {
     };
     security::write_log(safe_level, &message);
 }
+
+
+#[derive(serde::Serialize)]
+pub struct InputDeviceInfo {
+    pub kind: String,
+    pub name: String,
+    pub manufacturer: String,
+    pub instance_id: String,
+    pub status: String,
+}
+
+#[tauri::command]
+pub fn get_input_devices() -> Result<Vec<InputDeviceInfo>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        // PnP enumeration is vendor-neutral: it lists present mouse/keyboard devices
+        // without requiring a manufacturer SDK or a printed model label.
+        let script = r#"$ErrorActionPreference = 'Stop'
+$items = @(Get-PnpDevice -PresentOnly | Where-Object { $_.Class -in @('Mouse','Keyboard') } | ForEach-Object {
+  [PSCustomObject]@{
+    kind = if ($_.Class -eq 'Mouse') { 'mouse' } else { 'keyboard' }
+    name = [string]$_.FriendlyName
+    manufacturer = ''
+    instance_id = [string]$_.InstanceId
+    status = [string]$_.Status
+  }
+})
+$items | ConvertTo-Json -Depth 3 -Compress"#;
+        let output = Command::new("powershell.exe")
+            .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+            .output()
+            .map_err(|error| format!("Não foi possível consultar os dispositivos do Windows: {}", error))?;
+        if !output.status.success() {
+            return Err(format!("O Windows não conseguiu listar os dispositivos: {}",
+                String::from_utf8_lossy(&output.stderr).trim()));
+        }
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if stdout.trim().is_empty() { return Ok(Vec::new()); }
+        let value: Value = serde_json::from_str(stdout.trim())
+            .map_err(|error| format!("Resposta inválida ao detectar dispositivos: {}", error))?;
+        let rows = match value {
+            Value::Array(items) => items,
+            Value::Object(_) => vec![value],
+            _ => Vec::new(),
+        };
+        let mut devices = Vec::new();
+        for row in rows {
+            let get = |key: &str| row.get(key).and_then(Value::as_str).unwrap_or("").trim().to_string();
+            let name = get("name");
+            if name.is_empty() { continue; }
+            devices.push(InputDeviceInfo {
+                kind: get("kind"),
+                name,
+                manufacturer: get("manufacturer"),
+                instance_id: get("instance_id"),
+                status: get("status"),
+            });
+        }
+        devices.sort_by(|a, b| a.kind.cmp(&b.kind).then(a.name.cmp(&b.name)));
+        devices.dedup_by(|a, b| a.kind == b.kind && a.instance_id == b.instance_id);
+        return Ok(devices);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("A detecção automática de mouse e teclado está disponível no Windows.".to_string())
+    }
+}
