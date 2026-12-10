@@ -1,4 +1,4 @@
-import { getDeviceHashSafe, isTauriRuntime } from './tauriBridge';
+import { getDeviceHashSafe, getLegacyDeviceHashSafe, isTauriRuntime } from './tauriBridge';
 
 const STORAGE_KEY = 'j4nfix_saved_license_key';
 
@@ -59,6 +59,7 @@ export async function validateLicenseRemote(licenseKey) {
 
   try {
     const deviceHash = await getDeviceHashSafe();
+    const legacyDeviceHash = await getLegacyDeviceHashSafe();
 
     const response = await fetch(
       `${supabaseUrl}/functions/v1/license-validate`,
@@ -72,6 +73,7 @@ export async function validateLicenseRemote(licenseKey) {
         body: JSON.stringify({
           license_key: licenseKey.trim().toUpperCase(),
           device_hash: deviceHash,
+          legacy_device_hash: legacyDeviceHash,
         }),
       }
     );
