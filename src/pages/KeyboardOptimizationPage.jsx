@@ -50,7 +50,7 @@ export default function KeyboardOptimizationPage({ onActionComplete }) {
         <div>
           <div className="device-eyebrow">02 • TECLADO</div>
           <h2>Resposta imediata em cada tecla.</h2>
-          <p>Escolha o modelo para visualizar o switch correspondente e ajustar a repetição no Windows.</p>
+          <p>Escolha o modelo, pressione qualquer tecla e veja a tecla 3D descer e retornar ao soltar.</p>
         </div>
         <span className="device-status-pill"><ShieldCheck size={14} /> AJUSTES REVERSÍVEIS</span>
       </header>
@@ -79,11 +79,12 @@ export default function KeyboardOptimizationPage({ onActionComplete }) {
             <span className="device-subtle-tag">SWITCH 3D</span>
           </div>
           <KeyboardSwitchViewer magnetic={selected.magnetic} />
+          <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--text-secondary)" }}>Teste: pressione qualquer tecla do teclado físico para acionar o modelo 3D; ao soltar, a tecla retorna. Também é possível pressionar o modelo com o mouse.</p>
           <div className="device-model-caption">
             <strong>{selected.name}</strong>
             <span>{selected.detail}</span>
           </div>
-          <p className="device-disclaimer">O modelo 3D é uma prévia ilustrativa. Rapid Trigger, ponto de atuação e firmware dependem do suporte do fabricante; estes controles alteram somente as opções do Windows.</p>
+          <p className="device-disclaimer">O modelo 3D demonstra o movimento do switch e da tecla. O evento padrão do Windows informa pressionado/solto, não a pressão analógica ou o curso exato de um switch Hall Effect; por isso, a animação representa um curso visual ao pressionar, não mede o ponto de atuação real. Rapid Trigger e firmware dependem do suporte do fabricante.</p>
         </section>
 
         <section className="device-glass-card device-controls-card">
