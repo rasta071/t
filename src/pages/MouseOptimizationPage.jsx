@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Lock, Check, CircleHelp } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import Mouse3DViewer from '../components/Mouse3DViewer';
-import { getMouseTweaksNative, setMouseTweakNative } from '../services/tauriBridge';
+import { getMouseTweaksNative, setMouseTweakNative, getInputDevicesNative } from '../services/tauriBridge';
 import { hasPlanAccess } from '../config/planAccess';
 
 const TWEAKS_LEFT = [
@@ -40,6 +40,9 @@ export default function MouseOptimizationPage({ onActionComplete, plan = 'basic'
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
+  const [detectedMice, setDetectedMice] = useState([]);
+  const [detectionMessage, setDetectionMessage] = useState('Detectando dispositivos...');
+  const [detecting, setDetecting] = useState(false);
 
   const selectedItem = useMemo(() => DETAILS.find(item => item.id === selected) || DETAILS[0], [selected]);
   const enabledCount = DETAILS.filter(item => states[item.id]?.enabled).length;
@@ -62,6 +65,22 @@ export default function MouseOptimizationPage({ onActionComplete, plan = 'basic'
   };
 
   useEffect(() => { refresh(); }, []);
+
+  const detectMice = async () => {
+    setDetecting(true);
+    try {
+      const result = await getInputDevicesNative();
+      const mice = (result.devices || []).filter((device) => device.kind === 'mouse');
+      setDetectedMice(mice);
+      setDetectionMessage(result.supported
+        ? (mice.length ? 'Dispositivo(s) reconhecido(s) pelo Windows. Os ajustes gerais não dependem da marca.' : 'Nenhum mouse listado. Os ajustes universais do Windows continuam disponíveis.')
+        : result.message);
+    } catch (error) {
+      setDetectionMessage(error.message || 'Não foi possível detectar os mouses.');
+    } finally { setDetecting(false); }
+  };
+
+  useEffect(() => { detectMice(); }, []);
 
   const requestToggle = (item) => {
     if (['tracking', 'flick', 'drag', 'timer', 'mouse_queue', 'islc', 'flags', 'accessibility'].includes(item.id) && !hasPlanAccess(plan, 'plus')) return;
@@ -139,6 +158,19 @@ export default function MouseOptimizationPage({ onActionComplete, plan = 'basic'
           </button>
         </div>
       </header>
+
+      <section className="device-glass-card" style={{ marginBottom: 16 }}>
+        <div className="device-card-topline">
+          <div className="device-card-label">MOUSE CONECTADO • DETECÇÃO UNIVERSAL</div>
+          <button type="button" className="btn-secondary" onClick={detectMice} disabled={detecting}>{detecting ? 'Detectando...' : 'Detectar novamente'}</button>
+        </div>
+        <p className="device-section-description">{detectionMessage}</p>
+        {detectedMice.map((device, index) => (
+          <div className="device-fact" key={device.instance_id || device.name + index}>
+            <span>Dispositivo reconhecido pelo Windows</span><strong>{device.name}</strong>
+          </div>
+        ))}
+      </section>
 
       <section className="precision-mouse-workspace" aria-label="Ajustes de precisão do mouse">
         {renderList(TWEAKS_LEFT)}
