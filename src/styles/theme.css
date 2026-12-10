@@ -403,3 +403,44 @@ button, input, select, textarea { font: inherit; }
 .settings-tool-arrow { color:#71717a; font-size:20px; }
 .settings-diagnostic-actions { display:flex; flex-wrap:wrap; gap:9px; }
 @media(max-width:620px) { .settings-tools-grid { grid-template-columns:1fr; } }
+
+/* Dashboard telemetry: readable values, labeled axes and restrained graphite styling. */
+.dashboard-page { display:flex; flex-direction:column; gap:16px; }
+.dashboard-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:2px; }
+.dashboard-heading h2 { margin:4px 0 5px; font-size:28px; letter-spacing:-.035em; }
+.dashboard-heading p { margin:0; color:var(--text-secondary); font-size:12px; }
+.telemetry-eyebrow,.telemetry-card-label { color:#8b8b95; font-size:9px; font-weight:800; letter-spacing:.15em; }
+.telemetry-live-pill { display:inline-flex; align-items:center; gap:7px; padding:7px 10px; border:1px solid #34343a; border-radius:20px; color:#d4d4d8; font-size:10px; white-space:nowrap; }
+.telemetry-live-pill i { width:6px; height:6px; border-radius:50%; background:#a1a1aa; box-shadow:0 0 8px #71717a; }
+.telemetry-summary-card { min-width:0; display:flex; flex-direction:column; gap:9px; }
+.telemetry-hardware-name { margin-top:3px; font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
+.telemetry-big-value { font-size:32px; font-weight:750; letter-spacing:-.045em; font-variant-numeric:tabular-nums; }
+.telemetry-summary-card small { color:var(--text-secondary); font-size:10px; line-height:1.45; }
+.telemetry-meter { width:100%; height:6px; overflow:hidden; border-radius:10px; background:#27272a; }
+.telemetry-meter i { display:block; height:100%; border-radius:inherit; background:#d4d4d8; transition:width .25s ease; }
+.telemetry-memory-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:4px; }
+.telemetry-memory-stats span { display:flex; flex-direction:column; gap:4px; color:var(--text-secondary); font-size:9px; }
+.telemetry-memory-stats strong { color:var(--text-primary); font-size:12px; font-variant-numeric:tabular-nums; }
+.telemetry-os-version { font-size:13px; font-weight:650; }
+.telemetry-os-version span { margin-left:5px; color:var(--text-secondary); font-size:10px; font-weight:400; }
+.telemetry-gpu-info { margin-top:5px; overflow-wrap:anywhere; }
+.telemetry-storage-card h3 { margin:4px 0 0; font-size:16px; }
+.telemetry-disk { display:flex; flex-direction:column; gap:9px; margin-top:14px; }
+.telemetry-disk > div:first-child { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; font-size:11px; }
+.telemetry-disk span { color:var(--text-secondary); }
+.telemetry-disk b { margin-left:auto; color:var(--text-primary); font-size:10px; }
+.telemetry-history-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.telemetry-chart-card { min-width:0; }
+.telemetry-chart-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:18px; }
+.telemetry-chart-heading h3 { margin:5px 0 0; font-size:15px; }
+.telemetry-current-value { font-size:23px; font-variant-numeric:tabular-nums; }
+.telemetry-chart-layout { display:grid; grid-template-columns:38px minmax(0,1fr); gap:8px; }
+.telemetry-y-axis { display:flex; flex-direction:column; justify-content:space-between; color:#71717a; font-size:9px; font-variant-numeric:tabular-nums; padding:0 0 0; }
+.telemetry-chart-plot { position:relative; height:142px; min-width:0; }
+.telemetry-grid-lines { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; }
+.telemetry-grid-lines i { display:block; width:100%; border-top:1px dashed #34343a; }
+.telemetry-svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.telemetry-area { fill:rgba(212,212,216,.07); }
+.telemetry-chart-empty { position:absolute; inset:0; display:grid; place-items:center; color:var(--text-secondary); font-size:10px; text-align:center; }
+.telemetry-chart-footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; margin:12px 0 0 46px; color:var(--text-secondary); font-size:9px; }
+@media(max-width:760px) { .telemetry-history-grid { grid-template-columns:1fr; } .dashboard-heading { align-items:flex-start; flex-direction:column; } }
