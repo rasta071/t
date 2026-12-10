@@ -8,6 +8,7 @@ import {
 } from '../services/licenseClient';
 
 const PLAN_LABELS = { basic: 'Essential', plus: 'Performance', ultimate: 'Ultimate' };
+const reactivationUrl = import.meta.env.VITE_KIWIFY_REACTIVATION_URL || '';
 
 export default function ActivationScreen({ onAuthenticated }) {
   const initialKey = getRememberedKey();
@@ -132,6 +133,21 @@ export default function ActivationScreen({ onAuthenticated }) {
           {result.valid ? <ShieldCheck size={18} color="#22c55e" /> : <AlertCircle size={18} color="#ef4444" />}
           <span>{result.message}</span>
         </div>}
+
+        {result && !result.valid && /reativar/i.test(result.message || '') && (
+          <div style={{ marginTop: 12, fontSize: 13 }}>
+            {reactivationUrl ? (
+              <a className="btn-primary" href={reactivationUrl} target="_blank" rel="noreferrer"
+                style={{ display: 'block', textAlign: 'center', textDecoration: 'none' }}>
+                Comprar reativação pela Kiwify
+              </a>
+            ) : (
+              <p style={{ color: 'var(--text-secondary)' }}>
+                O checkout de reativação ainda não foi configurado. Entre em contato com o suporte J4N Fix.
+              </p>
+            )}
+          </div>
+        )}
 
         <div style={{ marginTop: 16, fontSize: 12, color: 'var(--text-secondary)' }}>
           <KeyRound size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />
