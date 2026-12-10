@@ -1258,7 +1258,7 @@ $items = @(Get-PnpDevice -PresentOnly | Where-Object { $_.Class -in @('Mouse','K
   [PSCustomObject]@{
     kind = if ($_.Class -eq 'Mouse') { 'mouse' } else { 'keyboard' }
     name = [string]$_.FriendlyName
-    manufacturer = ''
+    manufacturer = [string]$_.Manufacturer
     instance_id = [string]$_.InstanceId
     status = [string]$_.Status
   }
