@@ -431,7 +431,7 @@ Deno.serve(async (req) => {
 
     // A one-time Kiwify product can reset the device binding only after this
     // authenticated, paid webhook is received. The SQL RPC is idempotent.
-    const reactivationProductId = (Deno.env.get("KIWIFY_REACTIVATION_PRODUCT_ID") || "").trim();
+    const reactivationProductId = (Deno.env.get("KIWIFY_REACTIVATION_PRODUCT_ID") || "93848fc0-f42d-11f1-bf1d-4fa18adb2c8b").trim();
     if (reactivationProductId && productId === reactivationProductId) {
       const amount = Number(payload.Commissions?.charge_amount);
       const amountCents = Number.isInteger(amount) && amount >= 0 && amount <= 2147483647
