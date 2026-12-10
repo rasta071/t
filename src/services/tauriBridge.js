@@ -132,3 +132,11 @@ export async function runFiveMToolNative(tool, confirmed = true) {
   if (!isTauriRuntime()) throw new Error('As ferramentas FiveM exigem o aplicativo Windows.');
   return await invoke('run_fivem_tool', { tool, confirmed });
 }
+
+export async function getInputDevicesNative() {
+  if (!isTauriRuntime()) {
+    return { supported: false, devices: [], message: 'A detecção automática funciona no aplicativo J4N Fix instalado no Windows.' };
+  }
+  const devices = await invoke('get_input_devices');
+  return { supported: true, devices: Array.isArray(devices) ? devices : [], message: '' };
+}
