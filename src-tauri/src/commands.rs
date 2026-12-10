@@ -1101,7 +1101,7 @@ pub fn get_device_fingerprint(app: tauri::AppHandle) -> Result<String, String> {
             .lines()
             .find(|line| line.to_ascii_lowercase().contains("machineguid"))
             .and_then(|line| line.split_whitespace().last())
-            .filter(|value| value.len() >= 16 && value.chars().all(|c| c.is_ascii_hexdigit() || *c == '-'))
+            .filter(|value| value.len() >= 16 && value.chars().all(|c| c.is_ascii_hexdigit() || c == '-'))
             .ok_or_else(|| "Não foi possível ler o identificador do Windows.".to_string())?
             .to_ascii_lowercase();
 
