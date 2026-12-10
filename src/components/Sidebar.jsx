@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { id: 'mouse', label: 'Precision Fix', icon: Mouse, plan: 'basic' },
   { id: 'keyboard', label: 'Teclado Fix', icon: Keyboard, plan: 'basic' },
   { id: 'gaming', label: 'FiveM', icon: Gamepad2, plan: 'basic' },
+  { id: 'game-mode', label: 'Modo de Jogo', icon: Gauge, plan: 'basic' },
   { id: 'pvp', label: 'PvP', icon: Crosshair, plan: 'basic' },
   { id: 'performance', label: 'Desempenho', icon: Gauge, plan: 'plus' },
   { id: 'system', label: 'Serviços do Windows', icon: Grid3X3, plan: 'ultimate' },
