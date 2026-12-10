@@ -429,6 +429,38 @@ Deno.serve(async (req) => {
       return json({ error: "O evento aprovado não contém order_id, Product.product_id e Customer.email." }, 422);
     }
 
+    // A one-time Kiwify product can reset the device binding only after this
+    // authenticated, paid webhook is received. The SQL RPC is idempotent.
+    const reactivationProductId = (Deno.env.get("KIWIFY_REACTIVATION_PRODUCT_ID") || "").trim();
+    if (reactivationProductId && productId === reactivationProductId) {
+      const amount = Number(payload.Commissions?.charge_amount);
+      const amountCents = Number.isInteger(amount) && amount >= 0 && amount <= 2147483647
+        ? amount : null;
+      const reactivation = await supabase.rpc("reactivate_license_device_binding", {
+        p_email: customerEmail,
+        p_order_id: orderId,
+        p_event_id: eventId,
+        p_amount_cents: amountCents,
+      });
+      if (reactivation.error) {
+        console.error("Paid reactivation failed:", reactivation.error.message);
+        throw new Error("Não foi possível confirmar a reativação da licença.");
+      }
+      if (reactivation.data?.reactivated !== true) {
+        const reason = String(reactivation.data?.reason || "unknown");
+        await updateWebhookEvent(supabase, eventId, "reactivation_rejected");
+        const messages: Record<string, string> = {
+          customer_not_found: "Não encontramos uma conta J4N Fix para este e-mail.",
+          no_active_license: "Não existe uma assinatura ativa para reativar.",
+          multiple_active_licenses: "Encontramos mais de uma licença ativa. Entre em contato com o suporte.",
+          payment_already_used: "Este pagamento já foi utilizado em uma reativação.",
+        };
+        return json({ received: true, processed: false, error: messages[reason] || "Reativação não autorizada." }, 409);
+      }
+      await updateWebhookEvent(supabase, eventId, "processed");
+      return json({ received: true, processed: true, reactivated: true });
+    }
+
     const apiKey = Deno.env.get("RESEND_API_KEY");
     const sender = Deno.env.get("LICENSE_DELIVERY_FROM");
     const encryptionSecret = Deno.env.get("LICENSE_ENCRYPTION_KEY");
