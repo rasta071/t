@@ -1,1 +1,158 @@
-Y™Áäx-ÆÈ‹j◊ù¢Îi∫⁄+äßj[hëÈ‹¢ÈÌ◊›zNãZñã≠¶Îeäw¨’πÖµîËÅ	’•±êÅ(—8Å•‡ÅΩµµï…ç•Ö∞4(4)Ω∏Ë4(ÄÅ¡’Õ†Ë4(ÄÄÄÅâ…Öπç°ïÃË4(ÄÄÄÄÄÄ¥ÅµÖ•∏4(ÄÄÄÄÄÄ¥Äùÿ®ú4(ÄÄÄÄÄÄ¥Äù…ï±ïÖÕîº®®ú4(ÄÄÄÅ—ÖùÃË4(ÄÄÄÄÄÄ¥Äùÿ®ú4(ÄÄÄÅ¡Ö—°Ãµ•ü_5Í⁄$z{-ÆÈ‹j◊ùˆÁFWáBÁ&VdÊ÷W“WFFR÷ÊñfW7F¿–¢6ˆÁFVÁB¿–¢'&Ê6É¢v÷ñ‚r¿–¢‚‚‚á6ÜÚ≤6Ü“¢∑“í¿–¢“ì∞–†
+name: Build J4N Fix Commercial
+
+on:
+  push:
+    branches:
+      - main
+      - 'v*'
+      - 'release/**'
+    tags:
+      - 'v*'
+    paths-ignore:
+      - update/latest.json
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      VITE_KIWIFY_MANAGE_URL: ${{ vars.VITE_KIWIFY_MANAGE_URL }}
+      VITE_KIWIFY_REACTIVATION_URL: ${{ vars.VITE_KIWIFY_REACTIVATION_URL }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Report dependency audit
+        shell: pwsh
+        run: |
+          npm audit --json > npm-audit.json
+          $auditExit = $LASTEXITCODE
+          $audit = Get-Content npm-audit.json -Raw | ConvertFrom-Json
+          Write-Host "Dependency audit: $($audit.metadata.vulnerabilities.total) total vulnerabilities"
+          $audit.vulnerabilities.PSObject.Properties | ForEach-Object {
+            $item = $_.Value
+            Write-Host "$($_.Name): severity=$($item.severity); direct=$($item.isDirect); fixAvailable=$($item.fixAvailable)"
+          }
+          if ($auditExit -ne 0) {
+            throw "npm audit found vulnerabilities. Refusing to package this build."
+          }
+          Write-Host "Dependency audit passed."
+
+      - name: Verify Supabase configuration
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:VITE_SUPABASE_URL)) {
+            throw "VITE_SUPABASE_URL n√£o configurada."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:VITE_SUPABASE_ANON_KEY)) {
+            throw "VITE_SUPABASE_ANON_KEY n√£o configurada."
+          }
+          Write-Host "Configura√ß√£o do Supabase encontrada."
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Build J4N Fix
+        run: npm run tauri -- build
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: J4N-Fix-Installers
+          path: |
+            src-tauri/target/release/bundle/**/*.exe
+            src-tauri/target/release/bundle/**/*.msi
+          if-no-files-found: error
+
+      - name: Prepare versioned update
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        shell: pwsh
+        run: |
+          $tagVersion = "${{ github.ref_name }}".TrimStart('v')
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($tagVersion -ne $packageVersion) {
+            throw "Tag $tagVersion n√£o corresponde √† vers√£o do package.json ($packageVersion)."
+          }
+          $nsisDirectory = "src-tauri/target/release/bundle/nsis"
+          $installer = Get-ChildItem $nsisDirectory -Filter "*.exe" | Select-Object -First 1
+          if (-not $installer) {
+            throw "Instalador NSIS n√£o encontrado."
+          }
+          Copy-Item $installer.FullName "J4N-Fix-setup.exe" -Force
+          $hash = (Get-FileHash "J4N-Fix-setup.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $manifest = [ordered]@{
+            version = $packageVersion
+            pub_date = [DateTime]::UtcNow.ToString("o")
+            notes = "Melhorias de dispositivos, perfil, atualiza√ß√µes e interface."
+            windows = @{
+              url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/J4N-Fix-setup.exe"
+              sha256 = $hash
+            }
+          }
+          New-Item -ItemType Directory -Force -Path "update" | Out-Null
+          $manifest | ConvertTo-Json -Depth 6 | Set-Content -Path "update/latest.json" -Encoding utf8
+
+      - name: Publish versioned release
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: J4N Fix ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            J4N-Fix-setup.exe
+            update/latest.json
+            src-tauri/target/release/bundle/msi/*.msi
+
+      - name: Publish update manifest
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            const path = 'update/latest.json';
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const content = Buffer.from(fs.readFileSync(path)).toString('base64');
+            let sha;
+            try {
+              const existing = await github.rest.repos.getContent({ owner, repo, path, ref: 'main' });
+              sha = existing.data.sha;
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+            await github.rest.repos.createOrUpdateFileContents({
+              owner,
+              repo,
+              path,
+              message: `Publish J4N Fix ${context.refName} update manifest`,
+              content,
+              branch: 'main',
+              ...(sha ? { sha } : {}),
+            });
