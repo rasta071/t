@@ -151,10 +151,11 @@ export default function FiveMPage({ onActionComplete, plan = 'basic' }) {
               <p style={{ minHeight: 72, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                 {action.description}
               </p>
+              {locked && <small style={{ display: 'block', marginBottom: 10, color: 'var(--text-secondary)' }}>Disponível nos planos Performance e Ultimate.</small>}
               <button
                 type="button"
                 className="btn-secondary"
-                disabled={Boolean(busy)}
+                disabled={Boolean(busy) || locked}
                 onClick={() => action.confirm ? setPending(action) : runAction(action)}
               >
                 {isBusy ? <LoaderCircle size={16} className="spin" /> : null}
