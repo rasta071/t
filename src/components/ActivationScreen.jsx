@@ -8,7 +8,7 @@ import {
 } from '../services/licenseClient';
 
 const PLAN_LABELS = { basic: 'Essential', plus: 'Performance', ultimate: 'Ultimate' };
-const reactivationUrl = import.meta.env.VITE_KIWIFY_REACTIVATION_URL || '';
+const reactivationUrl = import.meta.env.VITE_KIWIFY_REACTIVATION_URL || 'https://pay.kiwify.com.br/Vhdudr7';
 
 export default function ActivationScreen({ onAuthenticated }) {
   const initialKey = getRememberedKey();
