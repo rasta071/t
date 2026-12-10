@@ -1,5 +1,18 @@
 use serde_json::{json, Map, Value};
 use std::process::Command;
+
+#[cfg(target_os = "windows")]
+fn hidden_command(program: &str) -> Command {
+    use std::os::windows::process::CommandExt;
+    let mut command = Command::new(program);
+    command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    command
+}
+
+#[cfg(not(target_os = "windows"))]
+fn hidden_command(program: &str) -> Command {
+    Command::new(program)
+}
 use std::sync::Mutex;
 use crate::backup::{self, BackupEntry};
 use crate::security::{self, allowed_system_tools, validate_operation, write_log};
@@ -215,7 +228,7 @@ fn run_registry_edits(key: &str, edits: &[RegistryEdit]) -> Result<(), String> {
         escaped_arguments
     );
 
-    let output = Command::new("powershell.exe")
+    let output = hidden_command("powershell.exe")
         .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script])
         .output()
         .map_err(|e| format!("Não foi possível solicitar permissão do Windows (UAC): {}", e));
@@ -981,7 +994,7 @@ pub fn run_fivem_tool(tool: String, confirmed: bool) -> Result<Value, String> {
             #[cfg(target_os = "windows")]
             {
                 let script = "$targets = Get-Process | Where-Object { $_.ProcessName -eq 'GTA5' -or ($_.ProcessName -like 'FiveM_*' -and $_.ProcessName -like '*GTAProcess*') }; $count = 0; foreach ($p in $targets) { try { $p.PriorityClass = 'High'; $count++ } catch {} }; Write-Output $count";
-                let output = Command::new("powershell")
+                let output = hidden_command("powershell")
                     .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
                     .output().map_err(|e| format!("Falha ao solicitar prioridade do FiveM: {}", e))?;
                 if !output.status.success() {
