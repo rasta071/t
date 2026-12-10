@@ -91,7 +91,7 @@ export default function MouseOptimizationPage({ onActionComplete, plan = 'basic'
   const apply = async () => {
     if (!pending) return;
     const { item, enabled } = pending;
-    setPending(null); setBusy(true); setMessage('');
+    setPending(null); setBusy(true); setMessage('Aplicando ajuste no Windows… aguarde a confirmação do sistema.');
     try {
       if (item.id === 'reset_all') {
         const active = DETAILS.filter(detail =>
@@ -131,7 +131,7 @@ export default function MouseOptimizationPage({ onActionComplete, plan = 'basic'
             className={`precision-option ${selected === item.id ? 'is-selected' : ''} ${item.unavailable || locked ? 'is-unavailable' : ''}`}
           >
             <button type="button" className="precision-option-name precision-option-label"
-              onClick={() => locked ? setSelected(item.id) : item.unavailable ? setSelected(item.id) : requestToggle(item)}
+              onClick={() => setSelected(item.id)}
               disabled={busy || loading || locked}>
               {item.label}
             </button>
@@ -144,14 +144,14 @@ export default function MouseOptimizationPage({ onActionComplete, plan = 'basic'
   );
 
   return (
-    <div className="precision-page">
+    <div className="precision-page" aria-busy={busy}>
       <header className="precision-page-heading">
         <div>
           <h2>Precision Fix</h2>
           <p>Configuração avançada de precisão e resposta (Tracking / Flick)</p>
         </div>
         <div className="precision-page-actions">
-          <span>{enabledCount} de {supportedCount} ativos</span>
+          <span>{loading ? 'Lendo configurações…' : `${enabledCount} de ${supportedCount} ativos`}</span>
           <button className="btn-secondary precision-reset-button" disabled={busy || loading || enabledCount === 0}
             onClick={() => setPending({ item: { id: 'reset_all', label: 'TODOS OS AJUSTES' }, enabled: false })}>
             Desativar tudo
@@ -197,7 +197,7 @@ export default function MouseOptimizationPage({ onActionComplete, plan = 'basic'
         {selectedItem.reboot && <small className="precision-reboot-note">Reinicialização necessária para o ajuste entrar em vigor.</small>}
       </section>
 
-      {message && <div className="device-feedback" role="status">{message}</div>}
+      {message && <div className={`device-feedback ${busy ? 'is-processing' : ''}`} role="status"><span className={busy ? 'precision-status-spinner' : ''} />{message}</div>}
       {loading && <div className="device-feedback">Lendo os ajustes do Windows...</div>}
       <div className="precision-footnote"><CircleHelp size={13} /> Timer 1MS só atua enquanto o J4N Fix estiver aberto. Drag ativa o ClickLock do Windows; Sensi X/Y aplica uma curva linear comum, não eixos independentes. Ajustes experimentais não garantem menor latência ou mais FPS.</div>
 
