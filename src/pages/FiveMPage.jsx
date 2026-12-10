@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import { runFiveMToolNative } from '../services/tauriBridge';
+import { hasPlanAccess } from '../config/planAccess';
 
 const ACTIONS = [
   {
@@ -64,12 +65,13 @@ const ACTIONS = [
   },
 ];
 
-export default function FiveMPage({ onActionComplete }) {
+export default function FiveMPage({ onActionComplete, plan = 'basic' }) {
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState(null);
 
   const runAction = async (action) => {
+    if (['logs', 'temp'].includes(action.id) && !hasPlanAccess(plan, 'plus')) return;
     setBusy(action.id);
     setMessage(null);
     try {
@@ -137,10 +139,11 @@ export default function FiveMPage({ onActionComplete }) {
 
       <div className="grid-cards">
         {ACTIONS.map((action) => {
+          const locked = ['logs', 'temp'].includes(action.id) && !hasPlanAccess(plan, 'plus');
           const Icon = action.icon;
           const isBusy = busy === action.id;
           return (
-            <article className="card" key={action.id}>
+            <article className="card" key={action.id} style={locked ? { opacity: 0.72 } : undefined}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                 <Icon size={21} />
                 <h3 style={{ margin: 0 }}>{action.title}</h3>
