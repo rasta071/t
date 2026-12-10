@@ -3,6 +3,7 @@ import { Lock, Check, CircleHelp } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import Mouse3DViewer from '../components/Mouse3DViewer';
 import { getMouseTweaksNative, setMouseTweakNative } from '../services/tauriBridge';
+import { hasPlanAccess } from '../config/planAccess';
 
 const TWEAKS_LEFT = [
   { id: 'mouse_precision', label: 'MOUSE PRECISION', description: 'Remove a aceleração do ponteiro do Windows para movimentos mais previsíveis.', tech: 'MouseSpeed / MouseThreshold1 / MouseThreshold2' },
@@ -32,7 +33,7 @@ function Toggle({ enabled, unavailable, busy, onClick, label }) {
   );
 }
 
-export default function MouseOptimizationPage({ onActionComplete }) {
+export default function MouseOptimizationPage({ onActionComplete, plan = 'basic' }) {
   const [states, setStates] = useState(INITIAL);
   const [selected, setSelected] = useState('tracking');
   const [pending, setPending] = useState(null);
@@ -63,6 +64,7 @@ export default function MouseOptimizationPage({ onActionComplete }) {
   useEffect(() => { refresh(); }, []);
 
   const requestToggle = (item) => {
+    if (['tracking', 'flick', 'drag', 'timer', 'mouse_queue', 'islc', 'flags', 'accessibility'].includes(item.id) && !hasPlanAccess(plan, 'plus')) return;
     setSelected(item.id);
     setPending({ item, enabled: !states[item.id]?.enabled });
   };
@@ -102,17 +104,19 @@ export default function MouseOptimizationPage({ onActionComplete }) {
   const renderList = (items) => (
     <div className="precision-toggle-list">
       {items.map(item => {
+        const advanced = ['tracking', 'flick', 'drag', 'timer', 'mouse_queue', 'islc', 'flags', 'accessibility'].includes(item.id);
+        const locked = advanced && !hasPlanAccess(plan, 'plus');
         const state = states[item.id] || INITIAL[item.id];
         return (
           <div key={item.id}
-            className={`precision-option ${selected === item.id ? 'is-selected' : ''} ${item.unavailable ? 'is-unavailable' : ''}`}
+            className={`precision-option ${selected === item.id ? 'is-selected' : ''} ${item.unavailable || locked ? 'is-unavailable' : ''}`}
           >
             <button type="button" className="precision-option-name precision-option-label"
-              onClick={() => item.unavailable ? setSelected(item.id) : requestToggle(item)}
-              disabled={busy || loading}>
+              onClick={() => locked ? setSelected(item.id) : item.unavailable ? setSelected(item.id) : requestToggle(item)}
+              disabled={busy || loading || locked}>
               {item.label}
             </button>
-            <Toggle enabled={Boolean(state?.enabled)} unavailable={item.unavailable} busy={busy || loading}
+            <Toggle enabled={Boolean(state?.enabled)} unavailable={item.unavailable || locked} busy={busy || loading}
               onClick={() => requestToggle(item)} label={item.label} />
           </div>
         );
@@ -149,11 +153,14 @@ export default function MouseOptimizationPage({ onActionComplete }) {
           <strong>{selectedItem.label}</strong>
           {selectedItem.unavailable
             ? <span className="precision-detail-state"><Lock size={12} /> Implementação pendente</span>
+            : ['tracking', 'flick', 'drag', 'timer', 'mouse_queue', 'islc', 'flags', 'accessibility'].includes(selected) && !hasPlanAccess(plan, 'plus')
+              ? <span className="precision-detail-state"><Lock size={12} /> Disponível no Performance e Ultimate</span>
             : states[selected]?.enabled
               ? <span className="precision-detail-state is-active"><Check size={12} /> Ativado</span>
               : <span className="precision-detail-state">Desativado</span>}
         </div>
         <p>{selectedItem.description}</p>
+        {['tracking', 'flick', 'drag', 'timer', 'mouse_queue', 'islc', 'flags', 'accessibility'].includes(selected) && !hasPlanAccess(plan, 'plus') && <small>Este ajuste avançado está disponível a partir do plano Performance. Os ajustes essenciais continuam liberados no Essential.</small>}
         <small>O que muda: {selectedItem.tech}</small>
         {selectedItem.reboot && <small className="precision-reboot-note">Reinicialização necessária para o ajuste entrar em vigor.</small>}
       </section>
