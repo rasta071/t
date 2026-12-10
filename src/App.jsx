@@ -105,6 +105,7 @@ export default function App() {
         {page === 'mouse' && <MouseOptimizationPage plan={plan} onActionComplete={refreshBackups} />}
         {page === 'keyboard' && <KeyboardOptimizationPage plan={plan} onActionComplete={refreshBackups} />}
         {page === 'gaming' && <FiveMPage plan={plan} onActionComplete={refreshBackups} />}
+        {page === 'game-mode' && <GamingPage />}
         {page === 'pvp' && <PvpPage plan={plan} />}
         {page === 'system' && hasPlanAccess(plan, 'ultimate') && <SystemToolsPage />}
         {page === 'customization' && hasPlanAccess(plan, 'ultimate') && <CustomizationPage />}
