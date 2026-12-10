@@ -10,6 +10,7 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             commands::get_system_telemetry,
+            commands::get_input_devices,
             commands::get_optimization_settings,
             commands::get_mouse_tweaks,
             commands::set_mouse_tweak,
