@@ -1,5 +1,7 @@
 use serde_json::{json, Map, Value};
+use serde::{Deserialize, Serialize};
 use std::process::Command;
+use tauri::{Emitter, Manager, State, WebviewWindowBuilder};
 
 #[cfg(target_os = "windows")]
 fn hidden_command(program: &str) -> Command {
@@ -25,6 +27,142 @@ const ACCESS_STICKY_KEY: &str = r"HKCU\Control Panel\Accessibility\StickyKeys";
 const ACCESS_TOGGLE_KEY: &str = r"HKCU\Control Panel\Accessibility\ToggleKeys";
 const ACCESS_FILTER_KEY: &str = r"HKCU\Control Panel\Accessibility\Keyboard Response";
 static TIMER_1MS_ACTIVE: Mutex<bool> = Mutex::new(false);
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrosshairOverlayConfig {
+    pub enabled: bool,
+    pub shape: String,
+    pub color: String,
+    pub size: f64,
+    pub thickness: f64,
+    pub gap: f64,
+    pub opacity: f64,
+    pub vertical_offset: f64,
+    pub dot: bool,
+    pub outline: bool,
+}
+
+impl Default for CrosshairOverlayConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            shape: "cross".to_string(),
+            color: "#ffffff".to_string(),
+            size: 6.0,
+            thickness: 1.0,
+            gap: 6.0,
+            opacity: 1.0,
+            vertical_offset: 0.0,
+            dot: false,
+            outline: true,
+        }
+    }
+}
+
+impl CrosshairOverlayConfig {
+    fn validate(mut self) -> Result<Self, String> {
+        if !["cross", "dot", "circle"].contains(&self.shape.as_str()) {
+            return Err("Formato de mira inválido.".to_string());
+        }
+        if self.color.len() != 7 || !self.color.starts_with('#') || !self.color[1..].chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err("A cor da mira precisa estar no formato hexadecimal #RRGGBB.".to_string());
+        }
+        self.size = finite_clamp(self.size, 1.0, 40.0, 6.0);
+        self.thickness = finite_clamp(self.thickness, 0.5, 8.0, 1.0);
+        self.gap = finite_clamp(self.gap, 0.0, 40.0, 6.0);
+        self.opacity = finite_clamp(self.opacity, 0.1, 1.0, 1.0);
+        self.vertical_offset = finite_clamp(self.vertical_offset, -200.0, 200.0, 0.0);
+        Ok(self)
+    }
+}
+
+fn finite_clamp(value: f64, minimum: f64, maximum: f64, fallback: f64) -> f64 {
+    if value.is_finite() { value.clamp(minimum, maximum) } else { fallback }
+}
+
+#[derive(Default)]
+pub struct CrosshairOverlayState(Mutex<CrosshairOverlayConfig>);
+
+#[tauri::command]
+pub fn get_crosshair_overlay_config(state: State<'_, CrosshairOverlayState>) -> Result<CrosshairOverlayConfig, String> {
+    state.0.lock().map(|config| config.clone())
+        .map_err(|_| "A configuração da mira está indisponível.".to_string())
+}
+
+#[tauri::command]
+pub fn update_crosshair_overlay(
+    app: tauri::AppHandle,
+    state: State<'_, CrosshairOverlayState>,
+    config: CrosshairOverlayConfig,
+) -> Result<(), String> {
+    let config = config.validate()?;
+    *state.0.lock().map_err(|_| "A configuração da mira está indisponível.".to_string())? = config.clone();
+    if app.get_webview_window("crosshair-overlay").is_some() {
+        app.emit("crosshair-overlay-config", config)
+            .map_err(|error| format!("Não foi possível atualizar a mira: {}", error))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_crosshair_overlay(
+    app: tauri::AppHandle,
+    state: State<'_, CrosshairOverlayState>,
+    enabled: bool,
+    mut config: CrosshairOverlayConfig,
+) -> Result<(), String> {
+    config.enabled = enabled;
+    let config = config.validate()?;
+    *state.0.lock().map_err(|_| "A configuração da mira está indisponível.".to_string())? = config.clone();
+
+    if !enabled {
+        if let Some(window) = app.get_webview_window("crosshair-overlay") {
+            window.hide().map_err(|error| format!("Não foi possível desativar a mira: {}", error))?;
+        }
+        return Ok(());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let window = if let Some(window) = app.get_webview_window("crosshair-overlay") {
+            window
+        } else {
+            let monitor = app.primary_monitor().map_err(|error| format!("Não foi possível identificar o monitor: {}", error))?
+                .ok_or_else(|| "O Windows não informou um monitor principal.".to_string())?;
+            let scale = monitor.scale_factor().max(1.0);
+            let position = monitor.position();
+            let size = monitor.size();
+            WebviewWindowBuilder::new(&app, "crosshair-overlay", tauri::WebviewUrl::App("overlay.html".into()))
+                .title("J4N Fix — Mira")
+                .decorations(false)
+                .transparent(true)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .focusable(false)
+                .resizable(false)
+                .visible(false)
+                .shadow(false)
+                .no_redirection_bitmap(true)
+                .position(position.x as f64 / scale, position.y as f64 / scale)
+                .inner_size(size.width as f64 / scale, size.height as f64 / scale)
+                .build()
+                .map_err(|error| format!("Não foi possível abrir a mira na tela: {}", error))?
+        };
+        window.set_ignore_cursor_events(true)
+            .map_err(|error| format!("Não foi possível tornar a mira clicável-transparente: {}", error))?;
+        window.set_always_on_top(true)
+            .map_err(|error| format!("Não foi possível posicionar a mira sobre as janelas: {}", error))?;
+        app.emit("crosshair-overlay-config", config)
+            .map_err(|error| format!("Não foi possível enviar as configurações da mira: {}", error))?;
+        window.show().map_err(|error| format!("Não foi possível mostrar a mira: {}", error))?;
+        return Ok(());
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    Err("A mira na tela está disponível apenas no aplicativo Windows.".to_string())
+}
+
 #[cfg(target_os = "windows")]
 #[link(name = "user32")]
 extern "system" {
@@ -122,7 +260,7 @@ fn query_registry_values(key: &str, names: &[&str]) -> Result<Value, String> {
         values.insert((*name).to_string(), Value::Null);
     }
 
-    let output = Command::new("reg")
+    let output = hidden_command("reg")
         .args(["query", key])
         .output()
         .map_err(|e| format!("Não foi possível consultar o Registro do Windows: {}", e))?;
@@ -171,10 +309,10 @@ fn run_registry_edits(key: &str, edits: &[RegistryEdit]) -> Result<(), String> {
     if key.starts_with("HKCU\\") {
         for (name, value) in edits {
             let output = match value {
-                Some((kind, raw)) => Command::new("reg")
+                Some((kind, raw)) => hidden_command("reg")
                     .args(["add", key, "/v", name, "/t", kind, "/d", raw, "/f"])
                     .output(),
-                None => Command::new("reg")
+                None => hidden_command("reg")
                     .args(["delete", key, "/v", name, "/f"])
                     .output(),
             }.map_err(|e| format!("Não foi possível alterar o Registro do usuário: {}", e))?;
@@ -293,7 +431,7 @@ fn delete_registry_value(_key: &str, _name: &str) -> Result<(), String> {
 
 #[cfg(target_os = "windows")]
 fn refresh_user_settings() {
-    let _ = Command::new("rundll32")
+    let _ = hidden_command("rundll32")
         .args(["user32.dll,UpdatePerUserSystemParameters"])
         .spawn();
 }
@@ -374,7 +512,7 @@ fn apply_registry_change(label: &str, key: &str, names: &[&str],
 
 #[cfg(target_os = "windows")]
 fn active_power_scheme() -> Result<String, String> {
-    let output = Command::new("powercfg")
+    let output = hidden_command("powercfg")
         .args(["/getactivescheme"])
         .output()
         .map_err(|e| format!("Falha ao consultar plano de energia: {}", e))?;
@@ -408,7 +546,7 @@ pub fn set_power_plan(mode: String, confirmed: bool) -> Result<BackupEntry, Stri
             json!({"guid": previous_guid}),
             json!({"guid": guid, "mode": mode}),
         )?;
-        let output = Command::new("powercfg")
+        let output = hidden_command("powercfg")
             .args(["/setactive", guid])
             .output()
             .map_err(|e| format!("Falha ao executar powercfg: {}", e))?;
@@ -824,7 +962,7 @@ pub fn restore_backup(backup_id: String) -> Result<BackupEntry, String> {
             .ok_or_else(|| "Este backup antigo não contém o plano anterior. Não foi alterado.".to_string())?;
         #[cfg(target_os = "windows")]
         {
-            let out = Command::new("powercfg").args(["/setactive", guid]).output()
+            let out = hidden_command("powercfg").args(["/setactive", guid]).output()
                 .map_err(|e| format!("Falha ao restaurar plano de energia: {}", e))?;
             if !out.status.success() { return Err("O Windows recusou a restauração do plano anterior.".to_string()); }
         }
@@ -868,7 +1006,7 @@ pub fn open_system_tool(tool_name: String) -> Result<String, String> {
     #[cfg(target_os = "windows")]
     {
         if tool_name.ends_with(".msc") || tool_name.ends_with(".cpl") {
-            Command::new("cmd").args(["/C", "start", "", &tool_name]).spawn()
+            hidden_command("cmd").args(["/C", "start", "", &tool_name]).spawn()
                 .map_err(|e| format!("Falha ao abrir {}: {}", tool_name, e))?;
         } else {
             Command::new(&tool_name).spawn()
@@ -963,7 +1101,7 @@ pub fn run_fivem_tool(tool: String, confirmed: bool) -> Result<Value, String> {
             Ok(json!({"message":"Logs e relatórios de crash limpos.", "bytes_removed_estimate":logs+crashes, "record":record}))
         }
         "dns" => {
-            let output = Command::new("ipconfig").arg("/flushdns").output()
+            let output = hidden_command("ipconfig").arg("/flushdns").output()
                 .map_err(|e| format!("Não foi possível executar ipconfig: {}", e))?;
             if !output.status.success() {
                 return Err(format!("O Windows não conseguiu limpar o DNS: {}", String::from_utf8_lossy(&output.stderr).trim()));
@@ -1012,7 +1150,7 @@ pub fn run_fivem_tool(tool: String, confirmed: bool) -> Result<Value, String> {
 
 #[cfg(target_os = "windows")]
 fn ping_average_and_jitter(host: &str) -> Result<(Option<u32>, Option<u32>, u32), String> {
-    let output = Command::new("ping")
+    let output = hidden_command("ping")
         .args(["-n", "3", "-w", "900", host])
         .output()
         .map_err(|e| format!("Não foi possível executar o teste de ping: {}", e))?;
@@ -1095,7 +1233,7 @@ pub fn get_device_fingerprint(app: tauri::AppHandle) -> Result<String, String> {
 
         // MachineGuid remains stable across normal Windows updates and differs
         // between installations of Windows. It is never sent to the server.
-        let output = Command::new("reg")
+        let output = hidden_command("reg")
             .args([
                 "query",
                 r"HKLM\SOFTWARE\Microsoft\Cryptography",
@@ -1314,5 +1452,38 @@ $items | ConvertTo-Json -Depth 3 -Compress"#;
     #[cfg(not(target_os = "windows"))]
     {
         Err("A detecção automática de mouse e teclado está disponível no Windows.".to_string())
+    }
+}
+
+#[cfg(test)]
+mod crosshair_overlay_tests {
+    use super::CrosshairOverlayConfig;
+
+    #[test]
+    fn valid_config_clamps_values_to_supported_bounds() {
+        let mut config = CrosshairOverlayConfig::default();
+        config.size = 100.0;
+        config.thickness = 0.1;
+        config.gap = -3.0;
+        config.opacity = 2.0;
+        config.vertical_offset = -900.0;
+
+        let validated = config.validate().expect("configuração deve ser normalizada");
+        assert_eq!(validated.size, 40.0);
+        assert_eq!(validated.thickness, 0.5);
+        assert_eq!(validated.gap, 0.0);
+        assert_eq!(validated.opacity, 1.0);
+        assert_eq!(validated.vertical_offset, -200.0);
+    }
+
+    #[test]
+    fn invalid_shape_and_color_are_rejected() {
+        let mut config = CrosshairOverlayConfig::default();
+        config.shape = "unknown".to_string();
+        assert!(config.validate().is_err());
+
+        let mut config = CrosshairOverlayConfig::default();
+        config.color = "red".to_string();
+        assert!(config.validate().is_err());
     }
 }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Activity, Wifi, Gauge, CircleHelp, RefreshCw } from 'lucide-react';
 import { testConnectionNative } from '../services/tauriBridge';
+import PvpProfilePanel from '../components/PvpProfilePanel';
 
 function Metric({ value, suffix = 'ms', label }) {
   return <span className="pvp-metric"><strong>{value == null ? '—' : value}</strong><small>{suffix} {label}</small></span>;
@@ -82,6 +83,8 @@ export default function PvpPage() {
         <p>Os próximos controles de Game DVR, HAGS e QoS serão conectados individualmente com leitura do estado atual e backup antes da alteração.</p>
         <span className="pvp-coming-soon">Controles avançados em preparação</span>
       </section>
+
+      <PvpProfilePanel />
 
       {message && <div className="device-feedback" role="status">{message}</div>}
     </div>

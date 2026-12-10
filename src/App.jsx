@@ -18,6 +18,8 @@ import ProfilePage from './pages/ProfilePage';
 import UpdatesPage from './pages/UpdatesPage';
 import PvpPage from './pages/PvpPage';
 import { validateLicenseRemote } from './services/licenseClient';
+import { setCrosshairOverlayNative } from './services/tauriBridge';
+import { createDefaultPvpProfile, toCrosshairOverlayConfig } from './config/pvpProfiles';
 import { hasPlanAccess } from './config/planAccess';
 
 export default function App() {
@@ -26,6 +28,11 @@ export default function App() {
   const [backupTick, setBackupTick] = useState(0);
   const refreshBackups = () => setBackupTick((value) => value + 1);
   const plan = session?.plan || 'basic';
+
+  useEffect(() => {
+    if (session?.valid) return;
+    setCrosshairOverlayNative(false, toCrosshairOverlayConfig(createDefaultPvpProfile(), false)).catch(() => {});
+  }, [session?.valid]);
 
   useEffect(() => {
     if (!session?.valid || !session?.licenseKey) return undefined;

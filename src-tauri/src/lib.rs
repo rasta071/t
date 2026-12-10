@@ -8,6 +8,7 @@ pub fn run() {
     security::write_log("INFO", "Inicializando J4N Fix — Commercial Edition v1.2.1");
 
     tauri::Builder::default()
+        .manage(commands::CrosshairOverlayState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_system_telemetry,
             commands::get_input_devices,
@@ -29,6 +30,9 @@ pub fn run() {
             commands::get_legacy_device_fingerprint,
             commands::log_client_event,
             commands::install_app_update,
+            commands::get_crosshair_overlay_config,
+            commands::update_crosshair_overlay,
+            commands::set_crosshair_overlay,
         ])
         .run(tauri::generate_context!())
         .expect("Erro crítico ao iniciar o J4N Fix");

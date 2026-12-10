@@ -133,6 +133,21 @@ export async function runFiveMToolNative(tool, confirmed = true) {
   return await invoke('run_fivem_tool', { tool, confirmed });
 }
 
+export async function getCrosshairOverlayConfigNative() {
+  if (!isTauriRuntime()) throw new Error('A configuração da mira na tela exige o aplicativo Windows.');
+  return await invoke('get_crosshair_overlay_config');
+}
+
+export async function updateCrosshairOverlayNative(config) {
+  if (!isTauriRuntime()) throw new Error('A mira na tela exige o aplicativo Windows.');
+  return await invoke('update_crosshair_overlay', { config });
+}
+
+export async function setCrosshairOverlayNative(enabled, config) {
+  if (!isTauriRuntime()) throw new Error('A mira na tela exige o aplicativo Windows.');
+  return await invoke('set_crosshair_overlay', { enabled, config });
+}
+
 export async function getInputDevicesNative() {
   if (!isTauriRuntime()) {
     return { supported: false, devices: [], message: 'A detecção automática funciona no aplicativo J4N Fix instalado no Windows.' };

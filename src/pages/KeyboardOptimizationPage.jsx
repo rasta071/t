@@ -62,6 +62,12 @@ export default function KeyboardOptimizationPage({ onActionComplete }) {
     }
   };
 
+  const selectFastPreset = () => {
+    setRepeatRate(31);
+    setRepeatDelay(0);
+    setMessage('Preset de resposta rápida carregado. Clique em Aplicar otimização para salvar os valores anteriores e alterar o Windows.');
+  };
+
   return (
     <div className="device-page">
       <header className="device-page-heading">
@@ -141,11 +147,11 @@ export default function KeyboardOptimizationPage({ onActionComplete }) {
           <div className="device-setting-block">
             <div className="device-setting-heading">
               <div><strong>Atraso antes de repetir</strong><small>Tempo de espera ao manter uma tecla pressionada.</small></div>
-              <span className="device-value-chip">{['Longo', 'Médio', 'Curto', 'Mínimo'][repeatDelay]}</span>
+              <span className="device-value-chip">{['Mínimo', 'Curto', 'Médio', 'Longo'][repeatDelay]}</span>
             </div>
             <input className="device-range" type="range" min="0" max="3" value={repeatDelay}
               onChange={(event) => setRepeatDelay(Number(event.target.value))} />
-            <div className="device-range-labels"><span>Mais longo</span><span>Mais curto</span></div>
+            <div className="device-range-labels"><span>Menor atraso</span><span>Maior atraso</span></div>
           </div>
 
           <div className="device-fact-grid">
@@ -154,6 +160,9 @@ export default function KeyboardOptimizationPage({ onActionComplete }) {
           </div>
 
           <div className="device-actions-row">
+            <button type="button" className="btn-secondary" disabled={busy} onClick={selectFastPreset}>
+              Resposta rápida
+            </button>
             <button className="btn-primary" disabled={busy} onClick={() => setConfirmOpen(true)}>
               {busy ? 'Aplicando...' : 'Aplicar otimização'}
             </button>
