@@ -444,3 +444,39 @@ button, input, select, textarea { font: inherit; }
 .telemetry-chart-empty { position:absolute; inset:0; display:grid; place-items:center; color:var(--text-secondary); font-size:10px; text-align:center; }
 .telemetry-chart-footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; margin:12px 0 0 46px; color:var(--text-secondary); font-size:9px; }
 @media(max-width:760px) { .telemetry-history-grid { grid-template-columns:1fr; } .dashboard-heading { align-items:flex-start; flex-direction:column; } }
+
+/* Precision Fix workspace refinement */
+.precision-page { gap:14px; }
+.precision-page-heading { padding:2px 0 8px; }
+.precision-page-heading p { max-width:640px; line-height:1.5; }
+.precision-page-actions { gap:12px; }
+.precision-mouse-workspace {
+  grid-template-columns:minmax(190px,1fr) minmax(220px,280px) minmax(190px,1fr);
+  gap:16px; min-height:320px; padding:16px;
+  border:1px solid #29292e; border-radius:16px; background:#101012;
+}
+.precision-toggle-list { padding:10px 12px; border:1px solid #242429; border-radius:12px; background:#0d0d0f; }
+.precision-option { min-height:36px; gap:10px; }
+.precision-option-name,.precision-option-label { font-size:10px; letter-spacing:.09em; }
+.precision-toggle { width:29px; height:29px; flex-basis:29px; border-radius:9px; transition:background .16s ease,border-color .16s ease,transform .16s ease; }
+.precision-toggle:hover:not(:disabled) { transform:scale(1.04); }
+.precision-toggle.is-on { background:#d4d4d8; border-color:#d4d4d8; color:#09090b; box-shadow:none; }
+.precision-toggle.is-locked { color:#71717a; }
+.precision-mouse-illustration { display:flex; align-items:center; justify-content:center; min-height:270px; }
+.precision-detail-card { padding:18px 20px; }
+.precision-detail-header strong { font-size:15px; }
+.precision-detail-card p { max-width:900px; font-size:12px; line-height:1.6; }
+.precision-detail-card small { font-size:10px; line-height:1.6; }
+.precision-footnote { align-items:flex-start; line-height:1.55; }
+.device-feedback.is-processing { border-color:#52525b; color:#e4e4e7; }
+.precision-status-spinner { display:inline-block; width:12px; height:12px; flex:0 0 12px; border:2px solid #52525b; border-top-color:#e4e4e7; border-radius:50%; animation:j4n-spin .75s linear infinite; }
+@media(max-width:900px) {
+ .precision-mouse-workspace { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+ .precision-mouse-illustration { grid-column:1/-1; grid-row:1; min-height:220px; }
+}
+@media(max-width:650px) {
+ .precision-mouse-workspace { grid-template-columns:1fr; padding:10px; }
+ .precision-mouse-illustration { grid-column:auto; grid-row:auto; min-height:190px; }
+ .precision-toggle-list { padding:9px 11px; }
+ .precision-page-actions { flex-wrap:wrap; }
+}
