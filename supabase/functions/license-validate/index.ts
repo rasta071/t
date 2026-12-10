@@ -34,6 +34,7 @@ Deno.serve(
       const body = JSON.parse(rawBody);
       const licenseKey = body?.license_key;
       const deviceHash = body?.device_hash;
+      const legacyDeviceHash = body?.legacy_device_hash;
 
       if (typeof licenseKey !== "string" || !LICENSE_KEY_PATTERN.test(licenseKey.trim().toUpperCase())) {
         return json({ valid: false, status: "invalid_key", message: "Formato de KEY inválido. Use J4NF-XXXX-XXXX-XXXX-XXXX." }, 400);
@@ -41,12 +42,19 @@ Deno.serve(
       if (typeof deviceHash !== "string" || deviceHash.trim().length < 16 || deviceHash.length > 256) {
         return json({ valid: false, message: "Identificação do dispositivo inválida." }, 400);
       }
+      if (legacyDeviceHash !== undefined && legacyDeviceHash !== null &&
+          (typeof legacyDeviceHash !== "string" || legacyDeviceHash.trim().length < 16 || legacyDeviceHash.length > 256)) {
+        return json({ valid: false, message: "Identificação anterior do dispositivo inválida." }, 400);
+      }
 
       const now = Date.now();
       // License keys are canonicalized to uppercase; device fingerprints are
       // hashed exactly as emitted by the native Tauri backend to preserve bindings.
       const keyHash = await sha256(licenseKey.trim().toUpperCase());
       const fingerprintHash = await sha256(deviceHash);
+      const legacyFingerprintHash = typeof legacyDeviceHash === "string"
+        ? await sha256(legacyDeviceHash)
+        : null;
 
       const { data: license, error: licenseError } = await ctx.supabaseAdmin
         .from("licenses")
@@ -87,10 +95,11 @@ Deno.serve(
 
       const deviceLimit = license.max_devices ?? 1;
       const { data: claim, error: claimError } = await ctx.supabaseAdmin.rpc(
-        "claim_license_device",
+        "claim_license_device_compatible",
         {
           p_license_id: license.id,
           p_fingerprint_hash: fingerprintHash,
+          p_legacy_fingerprint_hash: legacyFingerprintHash,
           p_device_name: null,
           p_max_devices: deviceLimit,
         },
