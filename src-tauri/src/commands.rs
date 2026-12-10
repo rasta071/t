@@ -1151,6 +1151,20 @@ pub fn get_device_fingerprint(app: tauri::AppHandle) -> Result<String, String> {
     }
 }
 
+#[tauri::command]
+pub fn get_legacy_device_fingerprint() -> Result<String, String> {
+    let host = std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_else(|_| "unknown-host".to_string());
+    let user = std::env::var("USERNAME")
+        .or_else(|_| std::env::var("USER"))
+        .unwrap_or_else(|_| "unknown-user".to_string());
+    let raw = format!("{}|{}|{}", host, user, std::env::consts::OS);
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    hasher.update(raw.as_bytes());
+    Ok(format!("{:x}", hasher.finalize()))
+}
 
 #[tauri::command]
 pub async fn install_app_update(
