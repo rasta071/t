@@ -84,7 +84,7 @@ export default function KeyboardOptimizationPage({ onActionComplete }) {
             {detectedDevices.map((device, index) => (
               <div className="device-model-choice" key={device.instance_id || device.name + index}>
                 <span className="device-choice-icon"><Keyboard size={21} /></span>
-                <span className="device-choice-copy"><small>TECLADO IDENTIFICADO PELO WINDOWS</small><strong>{device.name}</strong><span>{device.status || 'Status não informado'} • Compatibilidade geral do Windows</span></span>
+                <span className="device-choice-copy"><small>TECLADO IDENTIFICADO PELO WINDOWS</small><strong>{device.name}</strong><span>{device.manufacturer ? device.manufacturer + ' • ' : ''}{device.status || 'Status não informado'} • Compatibilidade geral do Windows</span></span>
               </div>
             ))}
           </div>
