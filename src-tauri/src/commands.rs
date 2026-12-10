@@ -1213,7 +1213,7 @@ pub async fn install_app_update(
         );
 
         let output = tauri::async_runtime::spawn_blocking(move || {
-            Command::new("powershell")
+            hidden_command("powershell")
                 .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script.as_str()])
                 .output()
         })
@@ -1277,7 +1277,7 @@ $items = @(Get-PnpDevice -PresentOnly | Where-Object { $_.Class -in @('Mouse','K
   }
 })
 $items | ConvertTo-Json -Depth 3 -Compress"#;
-        let output = Command::new("powershell.exe")
+        let output = hidden_command("powershell.exe")
             .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
             .output()
             .map_err(|error| format!("Não foi possível consultar os dispositivos do Windows: {}", error))?;
