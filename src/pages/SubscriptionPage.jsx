@@ -2,9 +2,29 @@ import React from 'react';
 
 const PLAN_LABELS = { basic: 'Essential', plus: 'Performance', ultimate: 'Ultimate' };
 
+const PLAN_DETAILS = {
+  basic: {
+    title: 'Essenciais liberados',
+    items: ['Precision Fix essencial e ajustes de teclado do Windows', 'FiveM: prioridade do jogo, cache, DNS e abertura da pasta', 'Teste de conexão PvP e Modo de Jogo do Windows', 'Configurações e informações da licença'],
+    next: 'O Performance adiciona ajustes avançados do mouse, limpeza avançada do FiveM e ferramentas de desempenho.',
+  },
+  plus: {
+    title: 'Essenciais + otimizações avançadas',
+    items: ['Tudo do Essential', 'Ajustes avançados do Precision Fix', 'Limpeza de logs e temporários do FiveM', 'Planos de energia e limpeza de temporários do Windows'],
+    next: 'O Ultimate libera ferramentas do Windows, personalização, modelos 3D, backup e assistente IA.',
+  },
+  ultimate: {
+    title: 'Acesso completo',
+    items: ['Tudo do Essential e Performance', 'Ferramentas do Windows e personalização da interface', 'Modelos 3D, backup e restauração', 'Assistente IA com diagnóstico orientativo'],
+    next: 'Todas as áreas atualmente disponíveis no aplicativo estão liberadas.',
+  },
+};
+
 export default function SubscriptionPage({ session }) {
   const manageUrl = import.meta.env.VITE_KIWIFY_MANAGE_URL || '';
-  const plan = PLAN_LABELS[session?.plan] || session?.planName || 'Não informado';
+  const planKey = Object.prototype.hasOwnProperty.call(PLAN_LABELS, session?.plan) ? session.plan : 'basic';
+  const plan = PLAN_LABELS[planKey] || session?.planName || 'Não informado';
+  const details = PLAN_DETAILS[planKey];
 
   return (
     <div className="device-page">
@@ -16,6 +36,13 @@ export default function SubscriptionPage({ session }) {
         <p><strong>Validade:</strong> {session?.expiresAt ? new Date(session.expiresAt).toLocaleString('pt-BR') : 'Não informada pelo servidor'}</p>
         <p><strong>Dispositivos vinculados:</strong> {session?.devicesUsed != null && session?.deviceLimit != null
           ? `${session.devicesUsed} / ${session.deviceLimit}` : 'Não informado pelo servidor'}</p>
+        <div className="card" style={{ marginTop: 18 }}>
+          <h3 style={{ marginTop: 0 }}>{details.title}</h3>
+          <ul style={{ paddingLeft: 20, lineHeight: 1.8, color: 'var(--text-secondary)' }}>
+            {details.items.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 0 }}>{details.next}</p>
+        </div>
         {manageUrl ? (
           <a className="btn-primary" href={manageUrl} target="_blank" rel="noreferrer"
             style={{ display: 'inline-block', textDecoration: 'none', marginTop: 10 }}>
