@@ -60,7 +60,7 @@ export default function MouseModelsPage() {
                 <span className="device-choice-copy">
                   <small>IDENTIFICADO PELO WINDOWS</small>
                   <strong>{device.name}</strong>
-                  <span>{device.status || 'Status não informado'} • Ajustes padrão do Windows compatíveis</span>
+                  <span>{device.manufacturer ? device.manufacturer + ' • ' : ''}{device.status || 'Status não informado'} • Ajustes padrão do Windows compatíveis</span>
                 </span>
               </div>
             ))}
