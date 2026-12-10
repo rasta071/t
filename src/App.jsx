@@ -6,6 +6,7 @@ import PerformancePage from './pages/PerformancePage';
 import MouseOptimizationPage from './pages/MouseOptimizationPage';
 import KeyboardOptimizationPage from './pages/KeyboardOptimizationPage';
 import GamingPage from './pages/GamingPage';
+import FiveMPage from './pages/FiveMPage';
 import SystemToolsPage from './pages/SystemToolsPage';
 import CustomizationPage from './pages/CustomizationPage';
 import MouseModelsPage from './pages/MouseModelsPage';
@@ -15,13 +16,23 @@ import SettingsPage from './pages/SettingsPage';
 import GeminiAssistantPage from './pages/GeminiAssistantPage';
 import ProfilePage from './pages/ProfilePage';
 import UpdatesPage from './pages/UpdatesPage';
+import PvpPage from './pages/PvpPage';
 import { validateLicenseRemote } from './services/licenseClient';
+import { setCrosshairOverlayNative } from './services/tauriBridge';
+import { createDefaultPvpProfile, toCrosshairOverlayConfig } from './config/pvpProfiles';
+import { hasPlanAccess } from './config/planAccess';
 
 export default function App() {
   const [session, setSession] = useState(null);
   const [page, setPage] = useState('dashboard');
   const [backupTick, setBackupTick] = useState(0);
   const refreshBackups = () => setBackupTick((value) => value + 1);
+  const plan = session?.plan || 'basic';
+
+  useEffect(() => {
+    if (session?.valid) return;
+    setCrosshairOverlayNative(false, toCrosshairOverlayConfig(createDefaultPvpProfile(), false)).catch(() => {});
+  }, [session?.valid]);
 
   useEffect(() => {
     if (!session?.valid || !session?.licenseKey) return undefined;
@@ -76,28 +87,42 @@ export default function App() {
     };
   }, [session?.valid, session?.licenseKey, session?.expiresAt]);
 
+  useEffect(() => {
+    const requiredPlan = {
+      performance: 'plus',
+      system: 'ultimate',
+      customization: 'ultimate',
+      models3d: 'ultimate',
+      backup: 'ultimate',
+      assistant: 'ultimate',
+    }[page] || 'basic';
+    if (!hasPlanAccess(plan, requiredPlan)) setPage('dashboard');
+  }, [page, plan]);
+
   if (!session?.valid) {
     return <ActivationScreen onAuthenticated={setSession} />;
   }
 
   return (
     <div className="app-shell">
-      <Sidebar activePage={page} onSelect={setPage} />
+      <Sidebar activePage={page} onSelect={setPage} plan={plan} />
       <main className="main-content">
         {page === 'dashboard' && <DashboardPage />}
-        {page === 'performance' && <PerformancePage onActionComplete={refreshBackups} />}
-        {page === 'mouse' && <MouseOptimizationPage onActionComplete={refreshBackups} />}
-        {page === 'keyboard' && <KeyboardOptimizationPage onActionComplete={refreshBackups} />}
-        {page === 'gaming' && <GamingPage onActionComplete={refreshBackups} />}
-        {page === 'system' && <SystemToolsPage />}
-        {page === 'customization' && <CustomizationPage />}
-        {page === 'models3d' && <MouseModelsPage />}
-        {page === 'backup' && <BackupRestorePage refreshSignal={backupTick} />}
+        {page === 'performance' && hasPlanAccess(plan, 'plus') && <PerformancePage plan={plan} onActionComplete={refreshBackups} />}
+        {page === 'mouse' && <MouseOptimizationPage plan={plan} onActionComplete={refreshBackups} />}
+        {page === 'keyboard' && <KeyboardOptimizationPage plan={plan} onActionComplete={refreshBackups} />}
+        {page === 'gaming' && <FiveMPage plan={plan} onActionComplete={refreshBackups} />}
+        {page === 'game-mode' && <GamingPage />}
+        {page === 'pvp' && <PvpPage plan={plan} />}
+        {page === 'system' && hasPlanAccess(plan, 'ultimate') && <SystemToolsPage />}
+        {page === 'customization' && hasPlanAccess(plan, 'ultimate') && <CustomizationPage />}
+        {page === 'models3d' && hasPlanAccess(plan, 'ultimate') && <MouseModelsPage />}
+        {page === 'backup' && hasPlanAccess(plan, 'ultimate') && <BackupRestorePage refreshSignal={backupTick} />}
         {page === 'profile' && <ProfilePage session={session} onSessionUpdate={setSession} />}
         {page === 'subscription' && <SubscriptionPage session={session} />}
         {page === 'updates' && <UpdatesPage />}
-        {page === 'assistant' && <GeminiAssistantPage session={session} />}
-        {page === 'settings' && <SettingsPage />}
+        {page === 'assistant' && hasPlanAccess(plan, 'ultimate') && <GeminiAssistantPage session={session} />}
+        {page === 'settings' && <SettingsPage onNavigate={setPage} />}
       </main>
     </div>
   );

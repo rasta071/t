@@ -110,7 +110,7 @@ async function sendLicenseEmail(email: string, name: string, licenseKey: string)
     "<p>Olá, " + safeName + ". Seu pagamento foi confirmado e sua licença está pronta.</p>" +
     "<div style=\"padding:18px;background:#101827;color:#fff;border-radius:10px;font-size:20px;font-weight:bold;letter-spacing:1px;text-align:center\">" +
     safeKey + "</div>" +
-    "<p>Abra o J4N Fix, cole a chave na tela de ativação e clique em Acessar painel.</p>" +
+    "<p>Abra o J4N Fix, cole a chave na tela de ativação e clique em Validar e entrar.</p>" +
     "<p>Esta licença deve ser ativada no computador permitido pelo seu plano. Guarde este e-mail.</p>" +
     "<p>Equipe J4N Fix</p></div>";
   const response = await fetch("https://api.resend.com/emails", {
@@ -127,7 +127,7 @@ async function sendLicenseEmail(email: string, name: string, licenseKey: string)
       text:
         "Olá, " + (name || "cliente") + ". Seu pagamento foi confirmado.\n\n" +
         "Sua KEY J4N Fix: " + licenseKey + "\n\n" +
-        "Abra o aplicativo, cole a chave na tela de ativação e clique em Acessar painel.\n\nEquipe J4N Fix.",
+        "Abra o aplicativo, cole a chave na tela de ativação e clique em Validar e entrar.\n\nEquipe J4N Fix.",
     }),
     signal: AbortSignal.timeout(12000),
   });
@@ -407,7 +407,7 @@ Deno.serve(async (req) => {
     }, { onConflict: "event_id", ignoreDuplicates: true });
     if (eventError) throw new Error("Não foi possível registrar o evento.");
 
-    if (["order_refunded", "purchase_refunded", "compra_reembolsada", "chargeback",
+    if (["order_refunded", "purchase_refund", "purchase_refunded", "compra_reembolsada", "chargeback",
          "subscription_canceled", "subscription_late", "subscription_trial_canceled"].includes(eventType)) {
       await processLifecycleEvent(supabase, eventType, providerSubscriptionId, orderId);
       await updateWebhookEvent(supabase, eventId, "processed");
@@ -427,6 +427,38 @@ Deno.serve(async (req) => {
     if (!orderId || !customerEmail || !productId || customerEmail.length > 320) {
       await updateWebhookEvent(supabase, eventId, "invalid_payload");
       return json({ error: "O evento aprovado não contém order_id, Product.product_id e Customer.email." }, 422);
+    }
+
+    // A one-time Kiwify product can reset the device binding only after this
+    // authenticated, paid webhook is received. The SQL RPC is idempotent.
+    const reactivationProductId = (Deno.env.get("KIWIFY_REACTIVATION_PRODUCT_ID") || "93848fc0-f42d-11f1-bf1d-4fa18adb2c8b").trim();
+    if (reactivationProductId && productId === reactivationProductId) {
+      const amount = Number(payload.Commissions?.charge_amount);
+      const amountCents = Number.isInteger(amount) && amount >= 0 && amount <= 2147483647
+        ? amount : null;
+      const reactivation = await supabase.rpc("reactivate_license_device_binding", {
+        p_email: customerEmail,
+        p_order_id: orderId,
+        p_event_id: eventId,
+        p_amount_cents: amountCents,
+      });
+      if (reactivation.error) {
+        console.error("Paid reactivation failed:", reactivation.error.message);
+        throw new Error("Não foi possível confirmar a reativação da licença.");
+      }
+      if (reactivation.data?.reactivated !== true) {
+        const reason = String(reactivation.data?.reason || "unknown");
+        await updateWebhookEvent(supabase, eventId, "reactivation_rejected");
+        const messages: Record<string, string> = {
+          customer_not_found: "Não encontramos uma conta J4N Fix para este e-mail.",
+          no_active_license: "Não existe uma assinatura ativa para reativar.",
+          multiple_active_licenses: "Encontramos mais de uma licença ativa. Entre em contato com o suporte.",
+          payment_already_used: "Este pagamento já foi utilizado em uma reativação.",
+        };
+        return json({ received: true, processed: false, error: messages[reason] || "Reativação não autorizada." }, 409);
+      }
+      await updateWebhookEvent(supabase, eventId, "processed");
+      return json({ received: true, processed: true, reactivated: true });
     }
 
     const apiKey = Deno.env.get("RESEND_API_KEY");

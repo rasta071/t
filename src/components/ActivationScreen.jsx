@@ -7,7 +7,8 @@ import {
   validateLicenseRemote,
 } from '../services/licenseClient';
 
-const PLAN_LABELS = { basic: 'Basic', plus: 'Plus', ultimate: 'Ultimate' };
+const PLAN_LABELS = { basic: 'Essential', plus: 'Performance', ultimate: 'Ultimate' };
+const reactivationUrl = import.meta.env.VITE_KIWIFY_REACTIVATION_URL || 'https://pay.kiwify.com.br/Vhdudr7';
 
 export default function ActivationScreen({ onAuthenticated }) {
   const initialKey = getRememberedKey();
@@ -80,7 +81,7 @@ export default function ActivationScreen({ onAuthenticated }) {
       <form className="card" onSubmit={handleSubmit} style={{ width: 'min(440px, 100%)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
           <div style={{ width: 38, height: 38, borderRadius: 8, background: 'linear-gradient(135deg, #2563eb, #38bdf8)', display: 'grid', placeItems: 'center', fontWeight: 800, color: '#fff' }}>JF</div>
-          <div><h2 style={{ margin: 0 }}>J4N Fix</h2><small style={{ color: 'var(--accent-metallic)' }}>Commercial Edition • v1.2.0</small></div>
+          <div><h2 style={{ margin: 0 }}>J4N Fix</h2><small style={{ color: 'var(--accent-metallic)' }}>Commercial Edition • v2.0.0</small></div>
         </div>
 
         <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>
@@ -132,6 +133,21 @@ export default function ActivationScreen({ onAuthenticated }) {
           {result.valid ? <ShieldCheck size={18} color="#22c55e" /> : <AlertCircle size={18} color="#ef4444" />}
           <span>{result.message}</span>
         </div>}
+
+        {result && !result.valid && /reativar/i.test(result.message || '') && (
+          <div style={{ marginTop: 12, fontSize: 13 }}>
+            {reactivationUrl ? (
+              <a className="btn-primary" href={reactivationUrl} target="_blank" rel="noreferrer"
+                style={{ display: 'block', textAlign: 'center', textDecoration: 'none' }}>
+                Comprar reativação pela Kiwify
+              </a>
+            ) : (
+              <p style={{ color: 'var(--text-secondary)' }}>
+                O checkout de reativação ainda não foi configurado. Entre em contato com o suporte J4N Fix.
+              </p>
+            )}
+          </div>
+        )}
 
         <div style={{ marginTop: 16, fontSize: 12, color: 'var(--text-secondary)' }}>
           <KeyRound size={13} style={{ verticalAlign: 'middle', marginRight: 5 }} />

@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import ConfirmModal from '../components/ConfirmModal';
 import { cleanTempFilesNative, setPowerPlanNative } from '../services/tauriBridge';
+import { hasPlanAccess } from '../config/planAccess';
 
-export default function PerformancePage({ onActionComplete }) {
+export default function PerformancePage({ onActionComplete, plan = 'plus' }) {
   const [confirmState, setConfirmState] = useState(null);
   const [feedback, setFeedback] = useState('');
   const [busy, setBusy] = useState(false);
 
   const executeConfirmed = async () => {
+    if (!hasPlanAccess(plan, 'plus')) return;
     const action = confirmState;
     if (!action) return;
     setConfirmState(null); setFeedback(''); setBusy(true);
@@ -34,12 +36,12 @@ export default function PerformancePage({ onActionComplete }) {
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Alto Desempenho</h3>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Ativa o plano Alto Desempenho do Windows. Pode aumentar consumo e temperatura, especialmente em notebooks. O plano ativo anterior é guardado e pode ser restaurado.</p>
-          <button className="btn-primary" disabled={busy} onClick={() => confirm('power_high', 'Aplicar Alto Desempenho', 'Deseja trocar o plano atual? O GUID real do plano ativo será salvo para restauração.')}>Aplicar plano</button>
+          <button className="btn-primary" disabled={busy || !hasPlanAccess(plan, 'plus')} onClick={() => confirm('power_high', 'Aplicar Alto Desempenho', 'Deseja trocar o plano atual? O GUID real do plano ativo será salvo para restauração.')}>Aplicar plano</button>
         </div>
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Plano Equilibrado</h3>
           <p style={{ fontSize: 13, color: 'var(--text-secondary)' }}>Recomenda-se para uso diário. O plano que estiver ativo antes da mudança será salvo em backup.</p>
-          <button className="btn-secondary" disabled={busy} onClick={() => confirm('power_balanced', 'Aplicar Equilibrado', 'Deseja ativar o plano Equilibrado e salvar o plano atual para restauração?')}>Aplicar plano</button>
+          <button className="btn-secondary" disabled={busy || !hasPlanAccess(plan, 'plus')} onClick={() => confirm('power_balanced', 'Aplicar Equilibrado', 'Deseja ativar o plano Equilibrado e salvar o plano atual para restauração?')}>Aplicar plano</button>
         </div>
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Limpeza de temporários</h3>

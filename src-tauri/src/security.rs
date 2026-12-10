@@ -12,6 +12,9 @@ pub fn allowed_operations() -> HashSet<&'static str> {
         "game_mode_disable",
         "mouse_speed_set",
         "mouse_enhance_precision_toggle",
+        "mouse_profile_toggle",
+        "network_ping_test",
+        "fivem_tools",
         "keyboard_repeat_rate_set",
         "keyboard_repeat_delay_set",
         "clean_temp_files",
@@ -42,9 +45,29 @@ pub fn allowed_system_tools() -> &'static [&'static str] {
 }
 
 pub fn app_data_dir() -> Result<PathBuf, String> {
-    let base = std::env::var("PROGRAMDATA")
-        .or_else(|_| std::env::var("LOCALAPPDATA"))
-        .map_err(|_| "Não foi possível localizar diretório de dados do sistema.".to_string())?;
+    let local_base = std::env::var("LOCALAPPDATA").ok();
+    let shared_base = std::env::var("PROGRAMDATA").ok();
+
+    if let Some(base) = local_base {
+        let dir = PathBuf::from(base).join("J4NFixCommercial");
+        fs::create_dir_all(&dir).map_err(|e| format!("Falha ao criar diretório de dados do usuário: {}", e))?;
+
+        // Migrate the previous shared location without overwriting newer per-user data.
+        if let Some(shared) = shared_base {
+            let legacy = PathBuf::from(shared).join("J4NFixCommercial");
+            for name in ["backups.json", "j4nfix.log"] {
+                let source = legacy.join(name);
+                let destination = dir.join(name);
+                if !destination.exists() && source.is_file() {
+                    let _ = fs::copy(source, destination);
+                }
+            }
+        }
+        return Ok(dir);
+    }
+
+    let base = shared_base
+        .ok_or_else(|| "Não foi possível localizar diretório de dados do sistema.".to_string())?;
     let dir = PathBuf::from(base).join("J4NFixCommercial");
     fs::create_dir_all(&dir).map_err(|e| format!("Falha ao criar diretório de dados: {}", e))?;
     Ok(dir)

@@ -1,4 +1,4 @@
-import { getDeviceHashSafe } from './tauriBridge';
+import { getDeviceHashSafe, getLegacyDeviceHashSafe, isTauriRuntime } from './tauriBridge';
 
 const STORAGE_KEY = 'j4nfix_saved_license_key';
 
@@ -30,6 +30,14 @@ export function maskRememberedKey(key) {
 }
 
 export async function validateLicenseRemote(licenseKey) {
+  if (!isTauriRuntime()) {
+    return {
+      valid: false,
+      status: 'runtime_required',
+      message: 'A ativação da licença só pode ser feita no aplicativo J4N Fix instalado no Windows.',
+    };
+  }
+
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
@@ -51,6 +59,7 @@ export async function validateLicenseRemote(licenseKey) {
 
   try {
     const deviceHash = await getDeviceHashSafe();
+    const legacyDeviceHash = await getLegacyDeviceHashSafe();
 
     const response = await fetch(
       `${supabaseUrl}/functions/v1/license-validate`,
@@ -64,6 +73,7 @@ export async function validateLicenseRemote(licenseKey) {
         body: JSON.stringify({
           license_key: licenseKey.trim().toUpperCase(),
           device_hash: deviceHash,
+          legacy_device_hash: legacyDeviceHash,
         }),
       }
     );

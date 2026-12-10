@@ -17,6 +17,10 @@ export default function KeyboardSwitchViewer({ magnetic = true }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setClearColor(0x000000, 0);
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.tabIndex = 0;
+    renderer.domElement.setAttribute('aria-label', 'Modelo 3D de tecla interativa. Pressione e solte qualquer tecla para animar o switch.');
     mount.replaceChildren(renderer.domElement);
 
     scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x17202a, 2.1));
@@ -50,23 +54,27 @@ export default function KeyboardSwitchViewer({ magnetic = true }) {
     upperHousing.position.y = 0.5;
     group.add(upperHousing);
 
+    const movingAssembly = new THREE.Group();
+    movingAssembly.position.y = 0;
+    group.add(movingAssembly);
+
     const stem = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.55, 0.34), stemMat);
     stem.position.y = 0.74;
-    group.add(stem);
+    movingAssembly.add(stem);
 
     const cross = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.18), accent);
     cross.position.y = 1.0;
-    group.add(cross);
+    movingAssembly.add(cross);
     const crossBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.62), accent);
     crossBar.position.y = 1.0;
-    group.add(crossBar);
+    movingAssembly.add(crossBar);
 
     const keycap = new THREE.Mesh(
       new THREE.BoxGeometry(0.9, 0.26, 0.9),
       new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.28, metalness: 0.05 }),
     );
     keycap.position.y = 1.34;
-    group.add(keycap);
+    movingAssembly.add(keycap);
 
     const springPoints = [];
     for (let i = 0; i <= 80; i++) {
@@ -91,9 +99,25 @@ export default function KeyboardSwitchViewer({ magnetic = true }) {
 
     let dragging = false;
     let previousX = 0;
+    let pressed = false;
+    let targetTravel = 0;
+    let currentTravel = 0;
+    const maxTravel = 0.34;
+
+    const press = () => { pressed = true; targetTravel = maxTravel; };
+    const release = () => { pressed = false; targetTravel = 0; };
+    const onKeyDown = (event) => {
+      if (event.repeat) return;
+      if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab', 'Escape'].includes(event.key)) return;
+      press();
+    };
+    const onKeyUp = (event) => {
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) release();
+    };
     const down = (event) => {
       dragging = true;
       previousX = event.clientX;
+      press();
       renderer.domElement.setPointerCapture?.(event.pointerId);
     };
     const move = (event) => {
@@ -101,10 +125,14 @@ export default function KeyboardSwitchViewer({ magnetic = true }) {
       group.rotation.y += (event.clientX - previousX) * 0.008;
       previousX = event.clientX;
     };
-    const up = () => { dragging = false; };
+    const up = () => { dragging = false; release(); };
     renderer.domElement.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', release);
 
     const resize = () => {
       const width = Math.max(mount.clientWidth, 1);
@@ -120,6 +148,10 @@ export default function KeyboardSwitchViewer({ magnetic = true }) {
     let frame = 0;
     const animate = () => {
       frame = requestAnimationFrame(animate);
+      currentTravel += (targetTravel - currentTravel) * 0.24;
+      movingAssembly.position.y = -currentTravel;
+      spring.scale.y = Math.max(0.35, 1 - currentTravel * 1.7);
+      spring.position.y = -currentTravel * 0.42;
       if (!dragging) group.rotation.y += 0.003;
       renderer.render(scene, camera);
     };
@@ -131,6 +163,10 @@ export default function KeyboardSwitchViewer({ magnetic = true }) {
       renderer.domElement.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', release);
       scene.traverse((object) => {
         if (object.geometry) object.geometry.dispose();
         if (object.material) {
@@ -143,5 +179,8 @@ export default function KeyboardSwitchViewer({ magnetic = true }) {
     };
   }, [magnetic]);
 
-  return <div className="keyboard-switch-viewer" ref={mountRef} aria-label="Pré-visualização 3D ilustrativa de um switch de teclado" />;
+  return (
+    <div className="keyboard-switch-viewer" ref={mountRef}
+      aria-label="Modelo 3D interativo de uma tecla. Pressione qualquer tecla para ver o movimento." />
+  );
 }
