@@ -39,6 +39,11 @@ export async function getDeviceHashSafe() {
   return await invoke('get_device_fingerprint');
 }
 
+export async function getLegacyDeviceHashSafe() {
+  if (!isTauriRuntime()) return '';
+  return await invoke('get_legacy_device_fingerprint');
+}
+
 export async function setPowerPlanNative(mode, confirmed = true) {
   if (!isTauriRuntime()) throw new Error('Operação nativa disponível apenas no aplicativo Windows compilado.');
   return await invoke('set_power_plan', { mode, confirmed });
